@@ -14,13 +14,7 @@
   <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
 </head>
 <body>
-  <!-- Aviso de sesión duplicada en el mismo navegador -->
-  <div id="multiTabBanner" class="multi-tab-banner" hidden role="alert">
-    <span>Se detectó otra pestaña abierta del simulador. Evita enviar control remoto desde varias sesiones simultáneas.</span>
-    <button type="button" id="dismissMultiTab" class="btn-ghost-xs">Entendido</button>
-  </div>
-
-  <!-- Barra superior de telemetría y herramientas -->
+  <!-- Barra superior minimalista -->
   <header class="topbar">
     <div class="topbar-brand">
       <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
@@ -35,84 +29,29 @@
         <circle cx="11.5" cy="26" r="1.4" fill="#ef4444"/>
         <path d="M19 26h6" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>
       </svg>
-      <div class="brand-copy">
-        <h1>RackSentinel</h1>
-        <span class="brand-sub">Arquitectura de Computadoras · Nodo ESP32</span>
-      </div>
+      <h1>RackSentinel</h1>
     </div>
 
-    <!-- Estado de conexión MQTT, modo y alerta prioritaria -->
-    <div class="topbar-telemetry" role="status" aria-live="polite">
-      <div class="status-chip" id="mqttStatusChip" data-state="connecting" title="Estado del enlace WebSocket con broker.emqx.io">
+    <div class="topbar-center" role="status" aria-live="polite">
+      <div class="status-chip" id="mqttStatusChip" data-state="connecting">
         <span class="status-dot" id="mqttStatusDot"></span>
-        <span id="mqttStatusText">Conectando a EMQX…</span>
+        <span id="mqttStatusText">Conectando…</span>
       </div>
 
-      <div class="meta-pill" title="Hora local del último paquete JSON válido recibido desde el ESP32">
-        <span class="meta-label">Último dato</span>
-        <strong id="lastPacketTime" class="mono">—</strong>
-      </div>
-
-      <div class="mode-badge" id="confirmedModeBadge" data-mode="unknown" title="Origen de entradas confirmado por el firmware del ESP32">
-        <span class="meta-label">Modo ESP32</span>
-        <strong id="confirmedModeText">SIN CONFIRMAR</strong>
-      </div>
-
-      <div class="priority-banner" id="priorityBanner" data-alert="WAITING" title="Estado prioritario calculado exclusivamente por el ESP32">
-        <span class="priority-label">Estado</span>
-        <strong id="priorityAlertText">ESPERANDO DATOS</strong>
+      <div class="priority-banner" id="priorityBanner" data-alert="WAITING">
+        <strong id="priorityAlertText">ESPERANDO</strong>
       </div>
     </div>
 
-    <!-- Acciones rápidas de experiencia de usuario -->
     <div class="topbar-actions">
-      <div class="audio-control-group">
-        <button type="button" id="btnAudioToggle" class="icon-btn" aria-pressed="false" title="Activar o silenciar alarma sonora Web Audio (Tecla M)">
-          <svg id="iconAudioOff" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-            <path d="M9 4.5L5.2 7.5H2.5v5h2.7L9 15.5V4.5z"/>
-            <path d="M13.5 7.5l4 5m0-5l-4 5" stroke-linecap="round"/>
-          </svg>
-          <svg id="iconAudioOn" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" hidden>
-            <path d="M9 4.5L5.2 7.5H2.5v5h2.7L9 15.5V4.5z"/>
-            <path d="M12.5 7.2a4 4 0 010 5.6M15 5a7.2 7.2 0 010 10" stroke-linecap="round"/>
-          </svg>
-          <span class="btn-label-hide-md" id="audioBtnLabel">Audio Off</span>
-        </button>
-        <input type="range" id="audioVolume" class="volume-slider" min="5" max="100" value="30" aria-label="Volumen de alarma web" title="Volumen reducido de alarma sonora web">
-      </div>
-
-      <button type="button" id="btnReducedMotion" class="icon-btn" aria-pressed="false" title="Reducir animaciones ambientales y partículas">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-          <circle cx="10" cy="10" r="6.5"/>
-          <path d="M7.5 10h5" stroke-linecap="round"/>
-        </svg>
-        <span class="btn-label-hide-lg">Animación</span>
-      </button>
-
-      <button type="button" id="btnLegend" class="icon-btn" aria-expanded="false" title="Mostrar leyenda visual de sensores, LEDs y actuadores (Tecla L)">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-          <rect x="3" y="3.5" width="14" height="13" rx="2"/>
-          <path d="M6.5 7.5h7M6.5 10.5h7M6.5 13.5h4.5" stroke-linecap="round"/>
-        </svg>
-        <span class="btn-label-hide-md">Leyenda</span>
-      </button>
-
-      <button type="button" id="btnTogglePanel" class="icon-btn" aria-pressed="false" title="Ocultar o mostrar panel lateral para exposición (Tecla P)">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-          <rect x="2.5" y="3.5" width="15" height="13" rx="2"/>
-          <path d="M12.5 3.5v13"/>
-        </svg>
-        <span class="btn-label-hide-lg" id="togglePanelText">Ocultar panel</span>
-      </button>
-
-      <button type="button" id="btnFullscreen" class="icon-btn" title="Modo pantalla completa para proyector (Tecla F)">
-        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+      <button type="button" id="btnFullscreen" class="top-btn" title="Pantalla completa" aria-label="Pantalla completa">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8">
           <path d="M3.5 7.5V3.5h4M16.5 7.5V3.5h-4M3.5 12.5v4h4M16.5 12.5v4h-4" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </button>
 
-      <a href="https://wokwi.com/projects/482102637690034177" target="_blank" rel="noopener noreferrer" class="wokwi-link-btn" title="Abrir proyecto original del ESP32 en Wokwi">
-        <span>Abrir Wokwi</span>
+      <a href="https://wokwi.com/projects/482102637690034177" target="_blank" rel="noopener noreferrer" class="top-btn wokwi-btn" title="Abrir proyecto en Wokwi">
+        <span>Wokwi</span>
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
           <path d="M6 3.5H3.5v9h9V10M9.5 3.5h3v3M12.5 3.5L7 9" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
@@ -120,42 +59,15 @@
     </div>
   </header>
 
-  <!-- Contenedor principal: Sala 2D protagonista (~72%) + Panel de control (~28%) -->
+  <!-- Escenario 80% + Controles 20% sin scroll vertical en escritorio -->
   <main class="workspace" id="workspace">
-    <!-- Columna izquierda: Escenario interactivo 2D + Métricas e historial -->
-    <div class="stage-column">
-      <section class="room-stage-card" aria-label="Simulación gráfica 2D de la sala de servidores">
-        <!-- Tira de condiciones activas secundarias y avisos contextuales sobre el escenario -->
-        <div class="stage-hud-top">
-          <div class="active-conditions-bar" id="activeConditionsBar" aria-label="Condiciones confirmadas por ESP32">
-            <span class="cond-tag" id="tagNormal" data-tone="green" hidden>Operación Normal</span>
-            <span class="cond-tag" id="tagCalor" data-tone="amber" hidden>Sobrecalentamiento</span>
-            <span class="cond-tag" id="tagHumAlta" data-tone="cyan" hidden>Humedad Elevada</span>
-            <span class="cond-tag" id="tagHumBaja" data-tone="ochre" hidden>Ambiente Seco</span>
-            <span class="cond-tag" id="tagGases" data-tone="red" hidden>Gases Detectados</span>
-            <span class="cond-tag" id="tagVigilancia" data-tone="blue" hidden>Vigilancia Activa</span>
-            <span class="cond-tag" id="tagMovimiento" data-tone="orange" hidden>Movimiento en Sala</span>
-            <span class="cond-tag" id="tagFallo" data-tone="rose" hidden>Fallo Sensor DHT22</span>
-            <span class="cond-tag" id="tagCompuerta" data-tone="sky" hidden>Compuerta 90°</span>
-            <span class="cond-tag" id="tagAck" data-tone="slate" hidden>Alerta Reconocida (ACK)</span>
-          </div>
+    <section class="room-stage" id="sceneViewport" aria-label="Sala de servidores 2D">
+      <div class="fire-didactic-badge" id="fireDidacticBadge" hidden>
+        <span class="badge-dot"></span>
+        <span>Efecto ilustrativo de incendio</span>
+      </div>
 
-          <div class="stage-hud-notices">
-            <div class="fire-didactic-badge" id="fireDidacticBadge" hidden>
-              <span class="badge-dot"></span>
-              <span>Escenario visual ilustrativo de incendio (MQ-2 y DHT22 evalúan gases y temperatura, no llama óptica)</span>
-            </div>
-            <div class="stale-overlay-pill" id="staleDataBadge" hidden>
-              <span class="badge-dot"></span>
-              <span id="staleDataText">Sin telemetría reciente de Wokwi · Datos detenidos</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Lienzo 2D interactivo SVG + Canvas de partículas -->
-        <div class="scene-viewport" id="sceneViewport">
-          <div class="scene-canvas-wrap">
-            <svg id="serverRoomSvg" class="room-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sala de servidores educativa monitoreada por RackSentinel">
+      <svg id="serverRoomSvg" class="room-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sala de servidores monitoreada por RackSentinel">
             <defs>
               <!-- Gradientes arquitectónicos de iluminación base (escena gráfica 2D) -->
               <linearGradient id="wallBackGrad" x1="0" y1="0" x2="0" y2="1">
@@ -930,358 +842,112 @@
             </g>
           </svg>
 
-          <!-- Canvas de alta densidad para partículas ambientales (ondas de calor, humo, condensación, polvo, flujo de aire) -->
-            <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+      <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+      <!-- Tarjeta contextual compacta al seleccionar un componente de la sala -->
+      <aside class="component-inspector" id="componentInspector" hidden aria-live="polite">
+        <div class="inspector-head">
+          <div>
+            <span class="inspector-cat" id="inspectorCategory">Componente</span>
+            <h3 id="inspectorTitle">Elemento</h3>
           </div>
+          <button type="button" id="btnCloseInspector" class="btn-close-sm" aria-label="Cerrar">×</button>
+        </div>
+        <p class="inspector-desc" id="inspectorDesc"></p>
+        <div class="inspector-state-row">
+          <span>Estado</span>
+          <strong id="inspectorState" class="mono">—</strong>
+        </div>
+        <div class="inspector-actions" id="inspectorActions" hidden>
+          <button type="button" id="inspectorQuickBtn" class="btn-action-sm"></button>
+        </div>
+      </aside>
+    </section>
 
-          <!-- Módulo ampliado LCD 20x4 de alta legibilidad para proyección en aula -->
-          <aside class="lcd-hud-widget" id="lcdHudWidget" aria-label="Vista ampliada de pantalla LCD 20 por 4">
-            <div class="lcd-hud-header">
-              <span>LCD 20×4 · HD44780 I2C</span>
-              <button type="button" id="btnToggleLcdZoom" class="lcd-min-btn" title="Minimizar o expandir réplica LCD">—</button>
-            </div>
-            <div class="lcd-screen-bezel" id="lcdScreenBezel">
-              <pre id="lcdZoomRow0" class="lcd-line">RACKSENTINEL  20x4  </pre>
-              <pre id="lcdZoomRow1" class="lcd-line">ESPERANDO ENLACE... </pre>
-              <pre id="lcdZoomRow2" class="lcd-line">T: --.-C  H: --.-%  </pre>
-              <pre id="lcdZoomRow3" class="lcd-line">EST: SIN CONEXION   </pre>
-            </div>
-          </aside>
+    <!-- Panel lateral compacto (20%) -->
+    <aside class="control-sidebar" id="controlSidebar" aria-label="Controles">
+      <div class="sidebar-head">
+        <h2>Controles</h2>
+        <div class="mode-toggle" role="group" aria-label="Modo de control">
+          <button type="button" id="btnReturnLocal" class="mode-seg is-active" disabled>Wokwi</button>
+          <button type="button" id="btnActivateWeb" class="mode-seg" disabled>Web</button>
+        </div>
+      </div>
 
-          <!-- Tarjeta contextual al seleccionar cualquier componente de la sala -->
-          <aside class="component-inspector" id="componentInspector" hidden aria-live="polite">
-            <div class="inspector-head">
-              <div>
-                <span class="inspector-cat" id="inspectorCategory">Sensor</span>
-                <h3 id="inspectorTitle">Componente</h3>
-              </div>
-              <button type="button" id="btnCloseInspector" class="btn-close-sm" aria-label="Cerrar ficha del componente">×</button>
-            </div>
-            <p class="inspector-desc" id="inspectorDesc"></p>
-            <div class="inspector-state-row">
-              <span>Estado actual confirmado</span>
-              <strong id="inspectorState" class="mono">—</strong>
-            </div>
-            <div class="inspector-actions" id="inspectorActions" hidden>
-              <button type="button" id="inspectorQuickBtn" class="btn-secondary-sm"></button>
-            </div>
-          </aside>
+      <fieldset id="webControlsFieldset" class="controls-fieldset" disabled>
+        <div class="control-group">
+          <select id="presetSelect" class="preset-select" aria-label="Escenario preestablecido">
+            <option value="">Escenario rápido…</option>
+            <option value="1">Normal (25 °C · 50 %)</option>
+            <option value="2">Sobrecalentamiento (40 °C)</option>
+            <option value="3">Humedad elevada (85 %)</option>
+            <option value="10">Ambiente seco (18 %)</option>
+            <option value="4">Presencia de gases (4095)</option>
+            <option value="5">Incendio ilustrativo</option>
+            <option value="6">Movimiento vigilado</option>
+            <option value="7">Fallo DHT22</option>
+            <option value="8">Emergencia simultánea</option>
+            <option value="9">Recuperación</option>
+          </select>
         </div>
 
-        <!-- Pie sutil de la escena con pista de interacción -->
-        <div class="stage-footer-bar">
-          <span>Haz clic en cualquier sensor, gabinete, puerta, LED, pantalla LCD o compuerta para inspeccionar su función y estado en vivo.</span>
-          <span class="shortcut-hint">Atajos: <kbd>1</kbd>–<kbd>9</kbd> Escenarios · <kbd>K</kbd> ACK · <kbd>P</kbd> Panel · <kbd>F</kbd> Pantalla completa · <kbd>M</kbd> Audio</span>
-        </div>
-      </section>
-
-      <!-- Sección secundaria: Gráficos en tiempo real e historial de eventos de la sesión -->
-      <section class="telemetry-deck" aria-label="Métricas en tiempo real e historial de eventos de la sesión">
-        <div class="charts-card">
-          <div class="section-head">
-            <div>
-              <h2>Telemetría en Tiempo Real (ESP32 → MQTT)</h2>
-              <p class="section-note">Trazado continuo a partir de los mensajes recibidos durante la sesión activa.</p>
-            </div>
-            <div class="live-readouts-strip">
-              <div class="mini-metric">
-                <span>Temp.</span>
-                <strong id="metricTemp" class="mono" data-color="amber">—</strong>
-              </div>
-              <div class="mini-metric">
-                <span>Humedad</span>
-                <strong id="metricHum" class="mono" data-color="cyan">—</strong>
-              </div>
-              <div class="mini-metric">
-                <span>Gas / Filtrado</span>
-                <strong id="metricGas" class="mono" data-color="red">—</strong>
-              </div>
-            </div>
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="inputTemp">Temperatura</label>
+            <output id="outTemp" for="inputTemp" class="mono">25.0 °C</output>
           </div>
-
-          <div class="charts-grid">
-            <div class="chart-box">
-              <div class="chart-box-head">
-                <span>Temperatura (°C)</span>
-                <strong id="chartValTemp" class="mono">—</strong>
-              </div>
-              <canvas id="chartTemp" width="320" height="92" aria-label="Gráfico temporal de temperatura"></canvas>
-            </div>
-            <div class="chart-box">
-              <div class="chart-box-head">
-                <span>Humedad (%)</span>
-                <strong id="chartValHum" class="mono">—</strong>
-              </div>
-              <canvas id="chartHum" width="320" height="92" aria-label="Gráfico temporal de humedad"></canvas>
-            </div>
-            <div class="chart-box">
-              <div class="chart-box-head">
-                <span>Gases MQ-2 (ADC)</span>
-                <strong id="chartValGas" class="mono">—</strong>
-              </div>
-              <canvas id="chartGas" width="320" height="92" aria-label="Gráfico temporal de gases ADC"></canvas>
-            </div>
-          </div>
+          <input type="range" id="inputTemp" min="-40" max="80" step="0.5" value="25">
         </div>
 
-        <div class="history-card">
-          <div class="section-head">
-            <div>
-              <h2>Historial de Eventos de Sesión</h2>
-              <p class="section-note">Generado exclusivamente con cambios confirmados por MQTT en esta sesión web (no lee la NVS interna del ESP32).</p>
-            </div>
-            <button type="button" id="btnClearLog" class="btn-ghost-xs">Limpiar vista</button>
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="inputHum">Humedad</label>
+            <output id="outHum" for="inputHum" class="mono">50 %</output>
           </div>
-          <ul class="event-log-list" id="eventLogList" aria-live="polite">
-            <li class="event-empty">Esperando paquetes de estado desde Wokwi para registrar transiciones…</li>
-          </ul>
-        </div>
-      </section>
-    </div>
-
-    <!-- Columna derecha: Panel lateral compacto de controles y escenarios -->
-    <aside class="control-sidebar" id="controlSidebar" aria-label="Panel de controles interactivos y escenarios">
-      <!-- Bloque 1: Modo de operación y sincronización -->
-      <section class="panel-block mode-control-block">
-        <div class="block-header">
-          <h2>Control Bidireccional MQTT</h2>
-          <span class="client-id-tag mono" id="clientIdTag" title="Identificador MQTT único de esta sesión">ID: —</span>
+          <input type="range" id="inputHum" min="0" max="100" step="1" value="50">
         </div>
 
-        <div class="mode-buttons-row">
-          <button type="button" id="btnActivateWeb" class="btn-primary" disabled>Activar modo web</button>
-          <button type="button" id="btnReturnLocal" class="btn-secondary" disabled>Volver a Wokwi</button>
+        <div class="slider-group">
+          <div class="slider-label-row">
+            <label for="inputGas">Gases</label>
+            <output id="outGas" for="inputGas" class="mono">3000 ADC</output>
+          </div>
+          <input type="range" id="inputGas" min="0" max="4095" step="5" value="3000">
         </div>
 
-        <p class="mode-feedback-msg" id="modeFeedbackMsg">Esperando conexión activa con el ESP32 en Wokwi…</p>
+        <div class="toggles-list">
+          <label class="switch-row" for="chkVigilancia">
+            <span>Vigilancia</span>
+            <input type="checkbox" id="chkVigilancia">
+            <span class="switch-ui"></span>
+          </label>
 
-        <!-- Comparativa clara: Enviado desde Web vs Confirmado por ESP32 -->
-        <div class="sync-comparison-table" aria-label="Comparación entre entradas web y lecturas confirmadas por el ESP32">
-          <div class="sync-row sync-head">
-            <span>Variable</span>
-            <span>Enviado Web</span>
-            <span>ESP32 Real</span>
-          </div>
-          <div class="sync-row">
-            <span>Temperatura</span>
-            <span id="sentTempText" class="mono sent-val">—</span>
-            <strong id="confTempText" class="mono conf-val">—</strong>
-          </div>
-          <div class="sync-row">
-            <span>Humedad</span>
-            <span id="sentHumText" class="mono sent-val">—</span>
-            <strong id="confHumText" class="mono conf-val">—</strong>
-          </div>
-          <div class="sync-row">
-            <span>Gases ADC</span>
-            <span id="sentGasText" class="mono sent-val">—</span>
-            <strong id="confGasText" class="mono conf-val">—</strong>
-          </div>
-          <div class="sync-row">
-            <span>Vigilancia / Mov.</span>
-            <span id="sentSecText" class="mono sent-val">—</span>
-            <strong id="confSecText" class="mono conf-val">—</strong>
-          </div>
-          <div class="sync-row">
-            <span>Compuerta / Tono</span>
-            <span class="mono sent-val">Auto ESP32</span>
-            <strong id="confActText" class="mono conf-val">—</strong>
-          </div>
+          <label class="switch-row" for="chkMovimiento">
+            <span>Movimiento</span>
+            <input type="checkbox" id="chkMovimiento">
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="switch-row" for="chkFalloDht">
+            <span>Fallo DHT22</span>
+            <input type="checkbox" id="chkFalloDht">
+            <span class="switch-ui"></span>
+          </label>
+
+          <label class="switch-row" for="chkFireVisual">
+            <span>Incendio</span>
+            <input type="checkbox" id="chkFireVisual">
+            <span class="switch-ui"></span>
+          </label>
         </div>
-      </section>
 
-      <!-- Bloque 2: Controles interactivos de entradas hacia el ESP32 -->
-      <fieldset id="webControlsFieldset" class="panel-fieldset" disabled>
-        <section class="panel-block">
-          <div class="block-header">
-            <h2>Entradas Simuladas (Web → ESP32)</h2>
-            <button type="button" id="btnResetNormal" class="btn-ghost-xs" title="Restablecer entradas a valores normales">Restablecer</button>
-          </div>
-
-          <!-- Deslizador Temperatura -->
-          <div class="slider-group">
-            <div class="slider-label-row">
-              <label for="inputTemp">Temperatura ambiental</label>
-              <output id="outTemp" for="inputTemp" class="mono">25.0 °C</output>
-            </div>
-            <input type="range" id="inputTemp" min="-40" max="80" step="0.5" value="25">
-            <div class="slider-scale"><span>-40 °C</span><span>25 °C</span><span>80 °C</span></div>
-          </div>
-
-          <!-- Deslizador Humedad -->
-          <div class="slider-group">
-            <div class="slider-label-row">
-              <label for="inputHum">Humedad relativa</label>
-              <output id="outHum" for="inputHum" class="mono">50 %</output>
-            </div>
-            <input type="range" id="inputHum" min="0" max="100" step="1" value="50">
-            <div class="slider-scale">
-              <button type="button" class="scale-quick-btn" data-hum-quick="18" title="Probar humedad reducida (ambiente seco)">Seco 18%</button>
-              <button type="button" class="scale-quick-btn" data-hum-quick="50" title="Humedad normal">Normal 50%</button>
-              <button type="button" class="scale-quick-btn" data-hum-quick="85" title="Humedad elevada">Húmedo 85%</button>
-            </div>
-          </div>
-
-          <!-- Deslizador Gases -->
-          <div class="slider-group">
-            <div class="slider-label-row">
-              <label for="inputGas">Sensor MQ-2 (Gases)</label>
-              <output id="outGas" for="inputGas" class="mono">3000 ADC</output>
-            </div>
-            <input type="range" id="inputGas" min="0" max="4095" step="5" value="3000">
-            <div class="slider-scale"><span>0 ADC</span><span>3000</span><span>4095 ADC</span></div>
-          </div>
-
-          <!-- Interruptores de eventos discretos -->
-          <div class="toggles-list">
-            <label class="switch-row" for="chkVigilancia">
-              <span class="switch-text">
-                <strong>Vigilancia PIR activa</strong>
-                <small>Habilita supervisión de movimiento en sala</small>
-              </span>
-              <input type="checkbox" id="chkVigilancia">
-              <span class="switch-ui"></span>
-            </label>
-
-            <label class="switch-row" for="chkMovimiento">
-              <span class="switch-text">
-                <strong>Simular movimiento (Ingreso)</strong>
-                <small>Abre la puerta e ingresa personal a la sala</small>
-              </span>
-              <input type="checkbox" id="chkMovimiento">
-              <span class="switch-ui"></span>
-            </label>
-
-            <label class="switch-row" for="chkFalloDht">
-              <span class="switch-text">
-                <strong>Simular fallo DHT22</strong>
-                <small>Interrumpe lecturas válidas de temp. y humedad</small>
-              </span>
-              <input type="checkbox" id="chkFalloDht">
-              <span class="switch-ui"></span>
-            </label>
-
-            <label class="switch-row" for="chkFireVisual">
-              <span class="switch-text">
-                <strong>Escenario didáctico de incendio</strong>
-                <small>Envía 65 °C + 4095 ADC y muestra llamas ilustrativas</small>
-              </span>
-              <input type="checkbox" id="chkFireVisual">
-              <span class="switch-ui"></span>
-            </label>
-          </div>
-
-          <!-- Reconocimiento ACK y Restablecimiento -->
-          <div class="ack-action-row">
-            <button type="button" id="btnAckAlert" class="btn-ack">
-              <span>Reconocer alerta (ACK)</span>
-              <small id="ackSeqLabel" class="mono">SEQ #0</small>
-            </button>
-          </div>
-        </section>
-
-        <!-- Bloque 3: 9 Escenarios preestablecidos para sustentación universitaria -->
-        <section class="panel-block">
-          <div class="block-header">
-            <h2>Escenarios de Exposición</h2>
-            <span class="block-badge">9 casos</span>
-          </div>
-          <div class="presets-grid" id="presetsGrid">
-            <button type="button" class="preset-btn" data-preset="1">
-              <span class="preset-title">Funcionamiento normal</span>
-              <small>25 °C · 50 % · 3000 ADC</small>
-            </button>
-            <button type="button" class="preset-btn" data-preset="2">
-              <span class="preset-title">Sobrecalentamiento</span>
-              <small>40 °C · 50 % · Compuerta</small>
-            </button>
-            <button type="button" class="preset-btn" data-preset="3">
-              <span class="preset-title">Humedad elevada</span>
-              <small>25 °C · 85 % · Condensación</small>
-            </button>
-            <button type="button" class="preset-btn" data-preset="4">
-              <span class="preset-title">Presencia de gases</span>
-              <small>MQ-2: 4095 ADC · Crítico</small>
-            </button>
-            <button type="button" class="preset-btn preset-fire" data-preset="5">
-              <span class="preset-title">Incendio ilustrativo</span>
-              <small>65 °C · 4095 ADC · Fuego/Humo</small>
-            </button>
-            <button type="button" class="preset-btn" data-preset="6">
-              <span class="preset-title">Movimiento vigilado</span>
-              <small>Vigilancia ON + Ingreso</small>
-            </button>
-            <button type="button" class="preset-btn" data-preset="7">
-              <span class="preset-title">Fallo del sensor</span>
-              <small>Error de lectura DHT22</small>
-            </button>
-            <button type="button" class="preset-btn preset-critical" data-preset="8">
-              <span class="preset-title">Emergencia simultánea</span>
-              <small>55 °C · 85 % · 4095 · Mov.</small>
-            </button>
-            <button type="button" class="preset-btn preset-recover" data-preset="9">
-              <span class="preset-title">Recuperación a normal</span>
-              <small>25 °C · 50 % · Sin alertas</small>
-            </button>
-          </div>
-        </section>
+        <div class="bottom-actions">
+          <button type="button" id="btnAckAlert" class="btn-ack">ACK</button>
+          <button type="button" id="btnResetNormal" class="btn-reset">Reset</button>
+        </div>
       </fieldset>
-
-      <!-- Aviso discreto de seguridad académica y diagnóstico de trama -->
-      <footer class="sidebar-footer">
-        <details class="raw-packet-details">
-          <summary>Inspector de tramas MQTT en vivo</summary>
-          <div class="packet-box">
-            <small>Último comando publicado:</small>
-            <code id="lastSentPayload" class="mono">—</code>
-            <small>Último JSON recibido del ESP32:</small>
-            <pre id="lastReceivedJson" class="mono">Esperando datos…</pre>
-          </div>
-        </details>
-        <p class="academic-disclaimer">
-          Broker público <code>broker.emqx.io</code> · Uso académico exclusivo para simulación universitaria (sin credenciales ni datos de infraestructura real). El ESP32 retorna a modo local tras 10 s simulados sin instrucciones remotas.
-        </p>
-      </footer>
     </aside>
   </main>
-
-  <!-- Modal / Cajón de Leyenda Visual de Componentes, Sensores y Prioridades -->
-  <div class="modal-backdrop" id="legendModal" hidden role="dialog" aria-modal="true" aria-labelledby="legendModalTitle">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <div>
-          <h2 id="legendModalTitle">Leyenda Técnica · Arquitectura RackSentinel</h2>
-          <p>Sensores, actuadores, señalización luminosa y jerarquía de prioridades procesada en el ESP32.</p>
-        </div>
-        <button type="button" id="btnCloseLegend" class="btn-close-sm" aria-label="Cerrar leyenda">×</button>
-      </div>
-
-      <div class="legend-columns">
-        <div class="legend-col">
-          <h3>Indicadores LED del Circuito</h3>
-          <ul class="legend-list">
-            <li><span class="led-swatch swatch-green"></span><div><strong>LED Verde:</strong> Operación ambiental y de seguridad en estado <code>NORMAL</code>.</div></li>
-            <li><span class="led-swatch swatch-yellow"></span><div><strong>LED Amarillo:</strong> Alerta ambiental fija (temperatura o humedad anormal) o <em>intermitente</em> ante fallo aislado del DHT22.</div></li>
-            <li><span class="led-swatch swatch-red"></span><div><strong>LED Rojo:</strong> Alerta crítica por concentración elevada de gases o humo en MQ-2.</div></li>
-            <li><span class="led-swatch swatch-blue"></span><div><strong>LED Azul:</strong> Modo de vigilancia PIR habilitado.</div></li>
-            <li><span class="led-swatch swatch-orange"></span><div><strong>LED Naranja:</strong> Movimiento confirmado mientras la vigilancia está activa.</div></li>
-          </ul>
-        </div>
-
-        <div class="legend-col">
-          <h3>Jerarquía de Prioridades y Tonos (ESP32)</h3>
-          <ol class="priority-ordered-list">
-            <li><strong>ALERTA GASES</strong> — Prioridad máxima · Tono continuo <code>1200 Hz</code> · Cierre de compuerta.</li>
-            <li><strong>FALLO DHT22</strong> — Pérdida de lecturas válidas · Tono continuo <code>400 Hz</code>.</li>
-            <li><strong>MOVIMIENTO</strong> — Presencia detectada bajo vigilancia · Tono continuo <code>900 Hz</code>.</li>
-            <li><strong>ALERTA AMBIENTAL</strong> — Calor o humedad fuera de rango · Tono continuo <code>650 Hz</code>.</li>
-            <li><strong>NORMAL</strong> — Variables estabilizadas · Alarma silenciada (<code>0 Hz</code>).</li>
-          </ol>
-          <p class="legend-footnote">La interfaz web nunca recalcula umbrales ni histéresis: representa estrictamente los estados confirmados por el microcontrolador.</p>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <script src="./javascript/mqtt.js"></script>
   <script src="./javascript/simulation.js"></script>
