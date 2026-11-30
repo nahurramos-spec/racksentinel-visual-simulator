@@ -2,6 +2,8 @@
 
 Simulación gráfica 2D en tiempo real de una sala de servidores institucional monitoreada por un nodo **ESP32 en Wokwi**, desarrollada para el curso universitario de **Arquitectura de Computadoras**.
 
+- **Simulador web desplegado (GitHub Pages):** [https://nahurramos-spec.github.io/racksentinel-visual-simulator/](https://nahurramos-spec.github.io/racksentinel-visual-simulator/)
+- **Repositorio oficial:** [https://github.com/nahurramos-spec/racksentinel-visual-simulator](https://github.com/nahurramos-spec/racksentinel-visual-simulator)
 - **Proyecto original en Wokwi:** [https://wokwi.com/projects/482102637690034177](https://wokwi.com/projects/482102637690034177)
 
 ## Arquitectura y Principio de Funcionamiento
