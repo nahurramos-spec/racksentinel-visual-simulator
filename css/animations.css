@@ -1,0 +1,205 @@
+/* ==================== TRANSICIONES Y ANIMACIONES DE ESCENA ==================== */
+
+/* Capas de iluminación ambiental con transiciones progresivas */
+#thermalOverlay,
+#humidityHighOverlay,
+#humidityLowOverlay,
+#gasEmergencyOverlay,
+#emergencyCeilingWash,
+#fireFloorGlow,
+#wallCondensationGroup,
+#pirDetectionOverlay,
+#fireSceneGroup,
+#dhtFaultBadge,
+#buzzerSoundWaves,
+#reflectGreen,
+#reflectYellow,
+#reflectRed,
+#reflectBlue,
+#reflectOrange {
+  transition: opacity 0.65s ease;
+}
+
+/* Animación física de las lamas de la compuerta y brazo del servo */
+.damper-blade {
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Estado cerrado: lamas verticales cubriendo el ducto; estado abierto (90°): lamas perfiladas dejando pasar aire */
+.damper-open #blade1 { transform: translate(1065px, 150px) scaleY(0.24); }
+.damper-open #blade2 { transform: translate(1065px, 175px) scaleY(0.24); }
+.damper-open #blade3 { transform: translate(1065px, 200px) scaleY(0.24); }
+.damper-open #blade4 { transform: translate(1065px, 225px) scaleY(0.24); }
+
+/* Apertura física de la hoja de la puerta de acceso sobre bisagra izquierda */
+#doorLeaf {
+  transform-origin: 180px 380px;
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#accessDoorGroup.door-open #doorLeaf {
+  transform: scaleX(0.26) skewY(-8deg);
+}
+
+/* Desplazamiento y caminata de la figura humana 2D */
+#humanFigureGroup {
+  transition: opacity 0.45s ease;
+}
+
+.human-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#humanWalker {
+  transition: transform 1.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Cuando ingresa a la sala, avanza desde el umbral (x=218) hasta el centro del haz PIR (x=284) */
+#humanFigureGroup.human-inside #humanWalker {
+  transform: translate(284px, 376px);
+}
+
+@keyframes stepLegFront {
+  0%, 100% { transform: rotate(-6deg); }
+  50%      { transform: rotate(8deg); }
+}
+
+@keyframes stepLegBack {
+  0%, 100% { transform: rotate(7deg); }
+  50%      { transform: rotate(-7deg); }
+}
+
+@keyframes subtleScanArm {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(-4deg); }
+}
+
+#humanFigureGroup.human-walking .leg-front {
+  transform-origin: 30px 126px;
+  animation: stepLegFront 0.9s ease-in-out infinite;
+}
+
+#humanFigureGroup.human-walking .leg-back {
+  transform-origin: 22px 126px;
+  animation: stepLegBack 0.9s ease-in-out infinite;
+}
+
+#humanFigureGroup.human-inside .arm-front {
+  transform-origin: 36px 64px;
+  animation: subtleScanArm 2.4s ease-in-out infinite;
+}
+
+/* Parpadeo suave de actividad de red en gabinetes */
+@keyframes netBlink {
+  0%, 100% { opacity: 1; }
+  45%      { opacity: 0.25; }
+  70%      { opacity: 0.9; }
+}
+
+.net-blink-1 { animation: netBlink 1.9s ease-in-out infinite; }
+.net-blink-2 { animation: netBlink 2.5s ease-in-out 0.4s infinite; }
+.net-blink-3 { animation: netBlink 1.5s ease-in-out 0.8s infinite; }
+
+/* Llamas animadas del escenario ilustrativo de incendio */
+@keyframes flameFlickerOuter {
+  0%, 100% { transform: translateY(0) scaleY(1) skewX(0deg); }
+  35%      { transform: translateY(-4px) scaleY(1.06) skewX(-2deg); }
+  70%      { transform: translateY(-2px) scaleY(0.96) skewX(2deg); }
+}
+
+@keyframes flameFlickerCore {
+  0%, 100% { transform: scaleY(1) translateX(0); }
+  50%      { transform: scaleY(1.09) translateX(2px); }
+}
+
+.fire-active .flame-outer {
+  transform-origin: 616px 476px;
+  animation: flameFlickerOuter 0.85s ease-in-out infinite;
+}
+
+.fire-active .flame-mid {
+  transform-origin: 616px 476px;
+  animation: flameFlickerOuter 0.65s ease-in-out 0.15s infinite;
+}
+
+.fire-active .flame-core {
+  transform-origin: 616px 476px;
+  animation: flameFlickerCore 0.52s ease-in-out infinite;
+}
+
+/* Pulso ambiental de emergencia por gases */
+@keyframes emergencyPulse {
+  0%, 100% { opacity: 0.42; }
+  50%      { opacity: 0.85; }
+}
+
+.gas-emergency-active #emergencyCeilingWash {
+  animation: emergencyPulse 1.8s ease-in-out infinite;
+}
+
+/* Ondas acústicas del buzzer cuando tono > 0 */
+@keyframes soundWaveExpand {
+  0%   { transform: scale(0.75); opacity: 0.9; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+.buzzer-sounding .ring-1 {
+  transform-origin: 960px 410px;
+  animation: soundWaveExpand 1.2s ease-out infinite;
+}
+
+.buzzer-sounding .ring-2 {
+  transform-origin: 960px 410px;
+  animation: soundWaveExpand 1.2s ease-out 0.55s infinite;
+}
+
+/* Estados encendidos y parpadeo del banco de 5 LEDs */
+.led-on-green  { fill: #22c55e !important; filter: url(#ledGlow); }
+.led-on-yellow { fill: #facc15 !important; filter: url(#ledGlow); }
+.led-on-red    { fill: #ef4444 !important; filter: url(#ledGlow); }
+.led-on-blue   { fill: #38bdf8 !important; filter: url(#ledGlow); }
+.led-on-orange { fill: #fb923c !important; filter: url(#ledGlow); }
+
+@keyframes yellowFaultBlink {
+  0%, 49%  { fill: #facc15; opacity: 1; }
+  50%, 100%{ fill: #362c11; opacity: 0.45; }
+}
+
+.led-blink-yellow {
+  animation: yellowFaultBlink 0.9s steps(1, end) infinite;
+  filter: url(#ledGlow);
+}
+
+@keyframes reflectBlinkYellow {
+  0%, 49%  { opacity: 0.28; }
+  50%, 100%{ opacity: 0; }
+}
+
+.reflect-blink-yellow {
+  animation: reflectBlinkYellow 0.9s steps(1, end) infinite;
+}
+
+/* Alerta prioritaria crítica sutil en barra superior */
+@keyframes criticalBannerBorder {
+  0%, 100% { border-color: #dc2626; }
+  50%      { border-color: #f87171; }
+}
+
+.priority-banner[data-alert="ALERTA GASES"] {
+  animation: criticalBannerBorder 1.4s ease-in-out infinite;
+}
+
+/* Modo de animaciones reducidas (botón de usuario o preferencia del sistema) */
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.12s !important;
+}
+
+/* Excepción funcional: conservar parpadeo lento de diagnóstico en LED amarillo ante fallo DHT22 */
+body.reduced-motion .led-blink-yellow {
+  animation: yellowFaultBlink 1.4s steps(1, end) infinite !important;
+}

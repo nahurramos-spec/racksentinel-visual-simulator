@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="RackSentinel — Simulador interactivo 2D de sala de servidores conectado en tiempo real con ESP32 en Wokwi mediante MQTT.">
+  <title>RackSentinel · Simulador 2D de Sala de Servidores</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/animations.css">
+  <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <!-- Aviso de sesión duplicada en el mismo navegador -->
+  <div id="multiTabBanner" class="multi-tab-banner" hidden role="alert">
+    <span>Se detectó otra pestaña abierta del simulador. Evita enviar control remoto desde varias sesiones simultáneas.</span>
+    <button type="button" id="dismissMultiTab" class="btn-ghost-xs">Entendido</button>
+  </div>
+
+  <!-- Barra superior de telemetría y herramientas -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+        <rect x="2" y="2" width="32" height="32" rx="6" fill="#131e2c" stroke="#38bdf8" stroke-width="1.8"/>
+        <rect x="8" y="7" width="20" height="6" rx="1.2" fill="#0b1119" stroke="#314763"/>
+        <circle cx="11.5" cy="10" r="1.4" fill="#22c55e"/>
+        <circle cx="15.5" cy="10" r="1.4" fill="#38bdf8"/>
+        <rect x="8" y="15" width="20" height="6" rx="1.2" fill="#0b1119" stroke="#314763"/>
+        <circle cx="11.5" cy="18" r="1.4" fill="#eab308"/>
+        <circle cx="15.5" cy="18" r="1.4" fill="#f97316"/>
+        <rect x="8" y="23" width="20" height="6" rx="1.2" fill="#0b1119" stroke="#314763"/>
+        <circle cx="11.5" cy="26" r="1.4" fill="#ef4444"/>
+        <path d="M19 26h6" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <div class="brand-copy">
+        <h1>RackSentinel</h1>
+        <span class="brand-sub">Arquitectura de Computadoras · Nodo ESP32</span>
+      </div>
+    </div>
+
+    <!-- Estado de conexión MQTT, modo y alerta prioritaria -->
+    <div class="topbar-telemetry" role="status" aria-live="polite">
+      <div class="status-chip" id="mqttStatusChip" data-state="connecting" title="Estado del enlace WebSocket con broker.emqx.io">
+        <span class="status-dot" id="mqttStatusDot"></span>
+        <span id="mqttStatusText">Conectando a EMQX…</span>
+      </div>
+
+      <div class="meta-pill" title="Hora local del último paquete JSON válido recibido desde el ESP32">
+        <span class="meta-label">Último dato</span>
+        <strong id="lastPacketTime" class="mono">—</strong>
+      </div>
+
+      <div class="mode-badge" id="confirmedModeBadge" data-mode="unknown" title="Origen de entradas confirmado por el firmware del ESP32">
+        <span class="meta-label">Modo ESP32</span>
+        <strong id="confirmedModeText">SIN CONFIRMAR</strong>
+      </div>
+
+      <div class="priority-banner" id="priorityBanner" data-alert="WAITING" title="Estado prioritario calculado exclusivamente por el ESP32">
+        <span class="priority-label">Estado</span>
+        <strong id="priorityAlertText">ESPERANDO DATOS</strong>
+      </div>
+    </div>
+
+    <!-- Acciones rápidas de experiencia de usuario -->
+    <div class="topbar-actions">
+      <div class="audio-control-group">
+        <button type="button" id="btnAudioToggle" class="icon-btn" aria-pressed="false" title="Activar o silenciar alarma sonora Web Audio (Tecla M)">
+          <svg id="iconAudioOff" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M9 4.5L5.2 7.5H2.5v5h2.7L9 15.5V4.5z"/>
+            <path d="M13.5 7.5l4 5m0-5l-4 5" stroke-linecap="round"/>
+          </svg>
+          <svg id="iconAudioOn" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" hidden>
+            <path d="M9 4.5L5.2 7.5H2.5v5h2.7L9 15.5V4.5z"/>
+            <path d="M12.5 7.2a4 4 0 010 5.6M15 5a7.2 7.2 0 010 10" stroke-linecap="round"/>
+          </svg>
+          <span class="btn-label-hide-md" id="audioBtnLabel">Audio Off</span>
+        </button>
+        <input type="range" id="audioVolume" class="volume-slider" min="5" max="100" value="30" aria-label="Volumen de alarma web" title="Volumen reducido de alarma sonora web">
+      </div>
+
+      <button type="button" id="btnReducedMotion" class="icon-btn" aria-pressed="false" title="Reducir animaciones ambientales y partículas">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+          <circle cx="10" cy="10" r="6.5"/>
+          <path d="M7.5 10h5" stroke-linecap="round"/>
+        </svg>
+        <span class="btn-label-hide-lg">Animación</span>
+      </button>
+
+      <button type="button" id="btnLegend" class="icon-btn" aria-expanded="false" title="Mostrar leyenda visual de sensores, LEDs y actuadores (Tecla L)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+          <rect x="3" y="3.5" width="14" height="13" rx="2"/>
+          <path d="M6.5 7.5h7M6.5 10.5h7M6.5 13.5h4.5" stroke-linecap="round"/>
+        </svg>
+        <span class="btn-label-hide-md">Leyenda</span>
+      </button>
+
+      <button type="button" id="btnTogglePanel" class="icon-btn" aria-pressed="false" title="Ocultar o mostrar panel lateral para exposición (Tecla P)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+          <rect x="2.5" y="3.5" width="15" height="13" rx="2"/>
+          <path d="M12.5 3.5v13"/>
+        </svg>
+        <span class="btn-label-hide-lg" id="togglePanelText">Ocultar panel</span>
+      </button>
+
+      <button type="button" id="btnFullscreen" class="icon-btn" title="Modo pantalla completa para proyector (Tecla F)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
+          <path d="M3.5 7.5V3.5h4M16.5 7.5V3.5h-4M3.5 12.5v4h4M16.5 12.5v4h-4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <a href="https://wokwi.com/projects/482102637690034177" target="_blank" rel="noopener noreferrer" class="wokwi-link-btn" title="Abrir proyecto original del ESP32 en Wokwi">
+        <span>Abrir Wokwi</span>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M6 3.5H3.5v9h9V10M9.5 3.5h3v3M12.5 3.5L7 9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <!-- Contenedor principal: Sala 2D protagonista (~72%) + Panel de control (~28%) -->
+  <main class="workspace" id="workspace">
+    <!-- Columna izquierda: Escenario interactivo 2D + Métricas e historial -->
+    <div class="stage-column">
+      <section class="room-stage-card" aria-label="Simulación gráfica 2D de la sala de servidores">
+        <!-- Tira de condiciones activas secundarias y avisos contextuales sobre el escenario -->
+        <div class="stage-hud-top">
+          <div class="active-conditions-bar" id="activeConditionsBar" aria-label="Condiciones confirmadas por ESP32">
+            <span class="cond-tag" id="tagNormal" data-tone="green" hidden>Operación Normal</span>
+            <span class="cond-tag" id="tagCalor" data-tone="amber" hidden>Sobrecalentamiento</span>
+            <span class="cond-tag" id="tagHumAlta" data-tone="cyan" hidden>Humedad Elevada</span>
+            <span class="cond-tag" id="tagHumBaja" data-tone="ochre" hidden>Ambiente Seco</span>
+            <span class="cond-tag" id="tagGases" data-tone="red" hidden>Gases Detectados</span>
+            <span class="cond-tag" id="tagVigilancia" data-tone="blue" hidden>Vigilancia Activa</span>
+            <span class="cond-tag" id="tagMovimiento" data-tone="orange" hidden>Movimiento en Sala</span>
+            <span class="cond-tag" id="tagFallo" data-tone="rose" hidden>Fallo Sensor DHT22</span>
+            <span class="cond-tag" id="tagCompuerta" data-tone="sky" hidden>Compuerta 90°</span>
+            <span class="cond-tag" id="tagAck" data-tone="slate" hidden>Alerta Reconocida (ACK)</span>
+          </div>
+
+          <div class="stage-hud-notices">
+            <div class="fire-didactic-badge" id="fireDidacticBadge" hidden>
+              <span class="badge-dot"></span>
+              <span>Escenario visual ilustrativo de incendio (MQ-2 y DHT22 evalúan gases y temperatura, no llama óptica)</span>
+            </div>
+            <div class="stale-overlay-pill" id="staleDataBadge" hidden>
+              <span class="badge-dot"></span>
+              <span id="staleDataText">Sin telemetría reciente de Wokwi · Datos detenidos</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lienzo 2D interactivo SVG + Canvas de partículas -->
+        <div class="scene-viewport" id="sceneViewport">
+          <div class="scene-canvas-wrap">
+            <svg id="serverRoomSvg" class="room-svg" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Sala de servidores educativa monitoreada por RackSentinel">
+            <defs>
+              <!-- Gradientes arquitectónicos de iluminación base (escena gráfica 2D) -->
+              <linearGradient id="wallBackGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#141e2b"/>
+                <stop offset="55%" stop-color="#101823"/>
+                <stop offset="100%" stop-color="#0b1119"/>
+              </linearGradient>
+              <linearGradient id="wallSideLeftGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#0a1018"/>
+                <stop offset="100%" stop-color="#131d2a"/>
+              </linearGradient>
+              <linearGradient id="wallSideRightGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#131d2a"/>
+                <stop offset="100%" stop-color="#0a1018"/>
+              </linearGradient>
+              <linearGradient id="ceilingGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#080c12"/>
+                <stop offset="100%" stop-color="#121b27"/>
+              </linearGradient>
+              <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#111a26"/>
+                <stop offset="65%" stop-color="#162231"/>
+                <stop offset="100%" stop-color="#0d1520"/>
+              </linearGradient>
+              <linearGradient id="rackBodyGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#192433"/>
+                <stop offset="15%" stop-color="#223044"/>
+                <stop offset="85%" stop-color="#1b2738"/>
+                <stop offset="100%" stop-color="#121b27"/>
+              </linearGradient>
+              <linearGradient id="corridorGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#1d2d40"/>
+                <stop offset="100%" stop-color="#0d1520"/>
+              </linearGradient>
+              <radialGradient id="ceilingLightCone" cx="50%" cy="0%" r="85%">
+                <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.16"/>
+                <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.04"/>
+                <stop offset="100%" stop-color="#0b1119" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="heatGlowGrad" cx="50%" cy="55%" r="55%">
+                <stop offset="0%" stop-color="#f97316" stop-opacity="0.45"/>
+                <stop offset="55%" stop-color="#ea580c" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="#ea580c" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="gasEmergencyGrad" cx="50%" cy="25%" r="70%">
+                <stop offset="0%" stop-color="#ef4444" stop-opacity="0.38"/>
+                <stop offset="60%" stop-color="#991b1b" stop-opacity="0.14"/>
+                <stop offset="100%" stop-color="#7f1d1d" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="humidColdGrad" cx="50%" cy="50%" r="70%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24"/>
+                <stop offset="65%" stop-color="#0284c7" stop-opacity="0.10"/>
+                <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="dryDustGrad" cx="50%" cy="50%" r="70%">
+                <stop offset="0%" stop-color="#d97706" stop-opacity="0.20"/>
+                <stop offset="70%" stop-color="#92400e" stop-opacity="0.08"/>
+                <stop offset="100%" stop-color="#78350f" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="fireFloorReflect" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#fb923c" stop-opacity="0.55"/>
+                <stop offset="60%" stop-color="#ea580c" stop-opacity="0.20"/>
+                <stop offset="100%" stop-color="#ea580c" stop-opacity="0"/>
+              </radialGradient>
+
+              <!-- Patrón de franja industrial de seguridad -->
+              <pattern id="hazardStripe" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="16" fill="#ca8a04" fill-opacity="0.55"/>
+                <rect x="8" width="8" height="16" fill="#0f172a" fill-opacity="0.85"/>
+              </pattern>
+
+              <!-- Patrón de rejilla perforada de servidor -->
+              <pattern id="meshPerf" width="6" height="6" patternUnits="userSpaceOnUse">
+                <rect width="6" height="6" fill="#0d141e"/>
+                <circle cx="3" cy="3" r="1.1" fill="#1e2d40"/>
+              </pattern>
+
+              <!-- Filtro de resplandor para LEDs y pantallas -->
+              <filter id="ledGlow" x="-80%" y="-80%" width="260%" height="260%">
+                <feGaussianBlur stdDeviation="4.5" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+              <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="10" result="blur"/>
+                <feMerge>
+                  <feMergeNode in="blur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- ==================== 1. ESTRUCTURA ARQUITECTÓNICA (PAREDES, TECHO, PISO) ==================== -->
+            <g id="roomArchitecture">
+              <!-- Techo técnico parcialmente visible -->
+              <polygon points="0,0 1280,0 1135,86 145,86" fill="url(#ceilingGrad)" stroke="#1e2c3d" stroke-width="1"/>
+              <!-- Retícula de placas acústicas del techo -->
+              <g stroke="#1a2636" stroke-width="1" opacity="0.75">
+                <line x1="210" y1="0" x2="265" y2="86"/>
+                <line x1="425" y1="0" x2="452" y2="86"/>
+                <line x1="640" y1="0" x2="640" y2="86"/>
+                <line x1="855" y1="0" x2="828" y2="86"/>
+                <line x1="1070" y1="0" x2="1015" y2="86"/>
+                <line x1="58" y1="34" x2="1222" y2="34"/>
+                <line x1="108" y1="64" x2="1172" y2="64"/>
+              </g>
+
+              <!-- Pared lateral izquierda en perspectiva -->
+              <polygon points="0,0 145,86 145,556 0,680" fill="url(#wallSideLeftGrad)" stroke="#1f2e40" stroke-width="1.2"/>
+              <!-- Líneas de paneles acústicos pared izquierda -->
+              <g stroke="#1b293a" stroke-width="1">
+                <line x1="0" y1="210" x2="145" y2="245"/>
+                <line x1="0" y1="430" x2="145" y2="410"/>
+                <line x1="68" y1="40" x2="68" y2="622"/>
+              </g>
+
+              <!-- Pared lateral derecha en perspectiva -->
+              <polygon points="1280,0 1135,86 1135,556 1280,680" fill="url(#wallSideRightGrad)" stroke="#1f2e40" stroke-width="1.2"/>
+              <g stroke="#1b293a" stroke-width="1">
+                <line x1="1135" y1="245" x2="1280" y2="210"/>
+                <line x1="1135" y1="410" x2="1280" y2="430"/>
+                <line x1="1212" y1="40" x2="1212" y2="622"/>
+              </g>
+
+              <!-- Pared posterior principal -->
+              <rect x="145" y="86" width="990" height="470" fill="url(#wallBackGrad)" stroke="#233347" stroke-width="1.5"/>
+              <!-- Modulación arquitectónica de paneles ignífugos en pared posterior -->
+              <g stroke="#192636" stroke-width="1">
+                <line x1="330" y1="86" x2="330" y2="556"/>
+                <line x1="500" y1="86" x2="500" y2="556"/>
+                <line x1="760" y1="86" x2="760" y2="556"/>
+                <line x1="1010" y1="86" x2="1010" y2="556"/>
+                <line x1="145" y1="210" x2="1135" y2="210"/>
+                <line x1="145" y1="415" x2="1135" y2="415"/>
+              </g>
+              <!-- Zócalo perimetral industrial -->
+              <rect x="145" y="544" width="990" height="12" fill="#0d141e" stroke="#223246" stroke-width="1"/>
+              <!-- Identificador mural de la sala -->
+              <g opacity="0.72">
+                <rect x="342" y="104" width="144" height="28" rx="3" fill="#0d1520" stroke="#26384f" stroke-width="1"/>
+                <text x="414" y="116" text-anchor="middle" fill="#64748b" font-size="8" font-weight="600" letter-spacing="1">SALA DE SERVIDORES</text>
+                <text x="414" y="127" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-weight="700" class="mono">LAB-TI · NODO 06</text>
+              </g>
+
+              <!-- Piso falso técnico elevado (perspectiva + corte frontal del plenum inferior) -->
+              <polygon points="145,556 1135,556 1280,680 0,680" fill="url(#floorGrad)" stroke="#243549" stroke-width="1.4"/>
+              <!-- Retícula de baldosas de piso elevado 60x60cm -->
+              <g stroke="#1e2d40" stroke-width="1" opacity="0.82">
+                <line x1="82" y1="610" x2="1198" y2="610"/>
+                <line x1="36" y1="648" x2="1244" y2="648"/>
+                <line x1="245" y1="556" x2="145" y2="680"/>
+                <line x1="365" y1="556" x2="305" y2="680"/>
+                <line x1="485" y1="556" x2="462" y2="680"/>
+                <line x1="605" y1="556" x2="600" y2="680"/>
+                <line x1="725" y1="556" x2="738" y2="680"/>
+                <line x1="845" y1="556" x2="880" y2="680"/>
+                <line x1="965" y1="556" x2="1028" y2="680"/>
+                <line x1="1065" y1="556" x2="1168" y2="680"/>
+              </g>
+
+              <!-- Corte transversal del subsuelo técnico (pedestales y flujo sub-piso) -->
+              <rect x="0" y="680" width="1280" height="40" fill="#090e15" stroke="#223247" stroke-width="1.2"/>
+              <g fill="#162231" stroke="#2a3d56" stroke-width="1">
+                <rect x="140" y="683" width="10" height="34"/>
+                <rect x="302" y="683" width="10" height="34"/>
+                <rect x="458" y="683" width="10" height="34"/>
+                <rect x="596" y="683" width="10" height="34"/>
+                <rect x="734" y="683" width="10" height="34"/>
+                <rect x="876" y="683" width="10" height="34"/>
+                <rect x="1024" y="683" width="10" height="34"/>
+                <rect x="1164" y="683" width="10" height="34"/>
+              </g>
+              <!-- Tubería de datos y alimentación bajo el piso falso -->
+              <line x1="40" y1="702" x2="1240" y2="702" stroke="#1d4ed8" stroke-width="3" opacity="0.45"/>
+              <line x1="40" y1="710" x2="1240" y2="710" stroke="#0e7490" stroke-width="2" opacity="0.45"/>
+
+              <!-- Franja perimetral de seguridad alrededor del Rack Principal -->
+              <polygon points="492,562 746,562 764,606 476,606" fill="url(#hazardStripe)" stroke="#ca8a04" stroke-width="0.8" opacity="0.72"/>
+            </g>
+
+            <!-- ==================== 2. ILUMINACIÓN AMBIENTAL DINÁMICA ==================== -->
+            <g id="ambientLightingGroup" class="interactive-target" data-component="iluminacion" tabindex="0" role="button" aria-label="Sistema de iluminación ambiental de la sala">
+              <!-- Luminarias LED lineales en el techo -->
+              <g id="ceilingFixtureLeft">
+                <polygon points="315,24 495,24 482,36 328,36" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+                <polygon id="lampStripLeft" points="325,27 485,27 476,33 334,33" fill="#e0f2fe"/>
+                <polygon points="328,36 482,36 545,556 260,556" fill="url(#ceilingLightCone)" pointer-events="none"/>
+              </g>
+              <g id="ceilingFixtureRight">
+                <polygon points="755,24 935,24 922,36 768,36" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+                <polygon id="lampStripRight" points="765,27 925,27 916,33 774,33" fill="#e0f2fe"/>
+                <polygon points="768,36 922,36 995,556 700,556" fill="url(#ceilingLightCone)" pointer-events="none"/>
+              </g>
+            </g>
+
+            <!-- Capas atmosféricas reactivas confirmadas por ESP32 -->
+            <g id="environmentalOverlays" pointer-events="none">
+              <!-- Resplandor térmico alrededor del rack (calor = true) -->
+              <ellipse id="thermalOverlay" cx="620" cy="365" rx="250" ry="245" fill="url(#heatGlowGrad)" opacity="0"/>
+              <!-- Atmósfera fría de condensación (humedadAnormal alta) -->
+              <rect id="humidityHighOverlay" x="0" y="0" width="1280" height="720" fill="url(#humidColdGrad)" opacity="0"/>
+              <!-- Atmósfera árida / polvo seco (humedadAnormal baja) -->
+              <rect id="humidityLowOverlay" x="0" y="0" width="1280" height="720" fill="url(#dryDustGrad)" opacity="0"/>
+              <!-- Iluminación roja de emergencia (gases = true) -->
+              <rect id="gasEmergencyOverlay" x="0" y="0" width="1280" height="720" fill="url(#gasEmergencyGrad)" opacity="0"/>
+              <!-- Baliza estroboscópica superior en alerta crítica -->
+              <circle id="emergencyCeilingWash" cx="640" cy="70" r="280" fill="url(#gasEmergencyGrad)" opacity="0"/>
+              <!-- Reflejo anaranjado en el piso durante escenario visual de incendio -->
+              <ellipse id="fireFloorGlow" cx="620" cy="595" rx="190" ry="46" fill="url(#fireFloorReflect)" opacity="0"/>
+
+              <!-- Brillo de condensación sobre paredes y vidrio (humedad elevada) -->
+              <g id="wallCondensationGroup" opacity="0">
+                <path d="M168,130 Q173,190 167,255 M210,115 Q214,170 209,220 M490,110 Q494,160 489,215 M1030,145 Q1034,205 1029,265" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" opacity="0.38" fill="none"/>
+                <circle cx="176" cy="182" r="2.2" fill="#bae6fd" opacity="0.55"/>
+                <circle cx="215" cy="154" r="1.8" fill="#bae6fd" opacity="0.5"/>
+                <circle cx="486" cy="148" r="2.1" fill="#bae6fd" opacity="0.5"/>
+                <circle cx="1042" cy="195" r="2.4" fill="#bae6fd" opacity="0.55"/>
+                <circle cx="1055" cy="222" r="1.7" fill="#bae6fd" opacity="0.45"/>
+              </g>
+            </g>
+
+            <!-- ==================== 3. CANALETAS Y CABLEADO ESTRUCTURADO ==================== -->
+            <g id="cableManagementGroup" class="interactive-target" data-component="canaletas" tabindex="0" role="button" aria-label="Canaletas y escalerilla portacables organizada">
+              <!-- Escalerilla portacables suspendida superior -->
+              <rect x="345" y="142" width="545" height="12" rx="2" fill="#1e293b" stroke="#ca8a04" stroke-width="1.3"/>
+              <g stroke="#eab308" stroke-width="1" opacity="0.7">
+                <line x1="370" y1="142" x2="370" y2="154"/><line x1="400" y1="142" x2="400" y2="154"/>
+                <line x1="430" y1="142" x2="430" y2="154"/><line x1="460" y1="142" x2="460" y2="154"/>
+                <line x1="490" y1="142" x2="490" y2="154"/><line x1="520" y1="142" x2="520" y2="154"/>
+                <line x1="550" y1="142" x2="550" y2="154"/><line x1="580" y1="142" x2="580" y2="154"/>
+                <line x1="610" y1="142" x2="610" y2="154"/><line x1="640" y1="142" x2="640" y2="154"/>
+                <line x1="670" y1="142" x2="670" y2="154"/><line x1="700" y1="142" x2="700" y2="154"/>
+                <line x1="730" y1="142" x2="730" y2="154"/><line x1="760" y1="142" x2="760" y2="154"/>
+                <line x1="790" y1="142" x2="790" y2="154"/><line x1="820" y1="142" x2="820" y2="154"/>
+                <line x1="850" y1="142" x2="850" y2="154"/>
+              </g>
+              <!-- Soportes roscados al techo -->
+              <line x1="395" y1="86" x2="395" y2="142" stroke="#475569" stroke-width="2"/>
+              <line x1="620" y1="86" x2="620" y2="142" stroke="#475569" stroke-width="2"/>
+              <line x1="835" y1="86" x2="835" y2="142" stroke="#475569" stroke-width="2"/>
+
+              <!-- Mazos de fibra óptica OM4 (aqua) y Cat6A (azul) bajando a los gabinetes -->
+              <path d="M405,154 V222" stroke="#2563eb" stroke-width="5" fill="none"/>
+              <path d="M413,154 V222" stroke="#06b6d4" stroke-width="3.5" fill="none"/>
+              <path d="M595,154 V168" stroke="#2563eb" stroke-width="6" fill="none"/>
+              <path d="M604,154 V168" stroke="#06b6d4" stroke-width="4" fill="none"/>
+
+              <!-- Canaletas metálicas EMT de sensores hacia el Nodo ESP32 -->
+              <g fill="none" stroke="#334863" stroke-width="4" stroke-linejoin="round">
+                <!-- PIR a escalerilla/nodo -->
+                <path d="M180,158 H345"/>
+                <!-- MQ-2 y DHT22 al Nodo ESP32 -->
+                <path d="M776,195 V330 H818"/>
+                <path d="M776,312 H818"/>
+                <!-- Nodo ESP32 hacia actuador servo de la compuerta -->
+                <path d="M998,265 H1035 V205"/>
+              </g>
+              <!-- Hilos de señal finos visibles en uniones -->
+              <g fill="none" stroke="#38bdf8" stroke-width="1" opacity="0.65">
+                <path d="M180,158 H345"/>
+                <path d="M776,195 V330 H818"/>
+                <path d="M998,265 H1035 V205"/>
+              </g>
+            </g>
+
+            <!-- ==================== 4. PUERTA DE ACCESO Y CORREDOR ==================== -->
+            <g id="accessDoorGroup" class="interactive-target" data-component="puerta" tabindex="0" role="button" aria-label="Puerta de acceso de seguridad a la sala">
+              <!-- Marco estructural reforzado -->
+              <rect x="174" y="198" width="126" height="358" rx="3" fill="#0d141e" stroke="#334863" stroke-width="3"/>
+              <!-- Interior iluminado del pasillo institucional (visible cuando se abre la puerta) -->
+              <rect x="180" y="204" width="114" height="352" fill="url(#corridorGrad)"/>
+              <!-- Detalles arquitectónicos del pasillo exterior -->
+              <line x1="180" y1="490" x2="294" y2="490" stroke="#26384f" stroke-width="1.5"/>
+              <rect x="208" y="232" width="58" height="10" rx="2" fill="#bae6fd" opacity="0.35"/>
+              <text x="237" y="265" text-anchor="middle" fill="#64748b" font-size="7.5" font-weight="600" letter-spacing="0.8">PASILLO PABELLÓN B</text>
+
+              <!-- Hoja abatible de la puerta (se anima con clase .is-open) -->
+              <g id="doorLeaf">
+                <rect x="180" y="204" width="114" height="352" fill="#1c2a3b" stroke="#425875" stroke-width="1.8"/>
+                <!-- Mirilla vertical de vidrio armado -->
+                <rect x="246" y="238" width="28" height="145" rx="3" fill="#0f1c2d" stroke="#384e6b" stroke-width="2"/>
+                <line x1="252" y1="246" x2="268" y2="374" stroke="#7dd3fc" stroke-width="1" opacity="0.22"/>
+                <!-- Placa antipánico y manija metálica -->
+                <rect x="192" y="392" width="88" height="12" rx="2" fill="#334863" stroke="#64748b" stroke-width="1"/>
+                <rect x="262" y="380" width="10" height="30" rx="2" fill="#94a3b8"/>
+                <!-- Cierrapuertas hidráulico superior -->
+                <rect x="194" y="210" width="38" height="10" rx="2" fill="#475569"/>
+                <path d="M212,210 L236,199" stroke="#94a3b8" stroke-width="2.2"/>
+                <!-- Señalética de acceso restringido -->
+                <rect x="195" y="272" width="38" height="46" rx="2" fill="#121c29" stroke="#334863" stroke-width="1"/>
+                <polygon points="214,280 223,296 205,296" fill="none" stroke="#eab308" stroke-width="1.5"/>
+                <line x1="214" y1="286" x2="214" y2="291" stroke="#eab308" stroke-width="1.5"/>
+                <circle cx="214" cy="293.8" r="0.9" fill="#eab308"/>
+                <text x="214" y="308" text-anchor="middle" fill="#94a3b8" font-size="6" font-weight="600">ACCESO TI</text>
+              </g>
+
+              <!-- Indicador superior del marco de puerta -->
+              <rect x="212" y="184" width="50" height="9" rx="2" fill="#0b1119" stroke="#2c3e55" stroke-width="1"/>
+              <rect id="doorStatusBar" x="216" y="186.5" width="42" height="4" rx="1" fill="#22c55e" opacity="0.8"/>
+            </g>
+
+            <!-- ==================== 5. ZONA SUPERVISADA PIR + SENSOR PIR ==================== -->
+            <!-- Haz translúcido del sensor PIR (se muestra cuando vigilancia = true) -->
+            <g id="pirDetectionOverlay" pointer-events="none" opacity="0">
+              <polygon id="pirBeamCone" points="175,162 165,595 470,628 425,556" fill="#38bdf8" fill-opacity="0.11" stroke="#38bdf8" stroke-opacity="0.38" stroke-width="1.2" stroke-dasharray="6 4"/>
+              <ellipse id="pirFloorZone" cx="308" cy="596" rx="142" ry="30" fill="#38bdf8" fill-opacity="0.12" stroke="#38bdf8" stroke-opacity="0.48" stroke-width="1.5"/>
+            </g>
+
+            <!-- Sensor PIR físico montado en esquina superior izquierda -->
+            <g id="pirSensorNode" class="interactive-target" data-component="pir" tabindex="0" role="button" aria-label="Sensor de movimiento infrarrojo pasivo PIR">
+              <!-- Brazo articulado de pared -->
+              <path d="M145,154 L164,154 L172,162" stroke="#475569" stroke-width="4" stroke-linecap="round" fill="none"/>
+              <g transform="translate(158, 144) rotate(22)">
+                <rect x="0" y="0" width="34" height="18" rx="3" fill="#16302b" stroke="#2dd4bf" stroke-width="1.2"/>
+                <!-- Domo Fresnel facetado -->
+                <path d="M7,18 A10,10 0 0,0 27,18 Z" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.2"/>
+                <line x1="13" y1="18" x2="15" y2="25" stroke="#cbd5e1" stroke-width="0.8"/>
+                <line x1="21" y1="18" x2="19" y2="25" stroke="#cbd5e1" stroke-width="0.8"/>
+                <circle id="pirUnitLed" cx="6" cy="6" r="2.3" fill="#334155"/>
+              </g>
+              <rect x="150" y="122" width="44" height="14" rx="2" fill="#0b1119" stroke="#283a52" stroke-width="1"/>
+              <text x="172" y="131.5" text-anchor="middle" fill="#94a3b8" font-size="7.5" font-weight="600" class="mono">PIR</text>
+            </g>
+
+            <!-- ==================== 6. GABINETE DE COMUNICACIONES (TELECOM 19") ==================== -->
+            <g id="telecomCabinetGroup" class="interactive-target" data-component="gabinete" tabindex="0" role="button" aria-label="Gabinete secundario de comunicaciones y conmutación">
+              <!-- Sombra base -->
+              <ellipse cx="408" cy="564" rx="74" ry="10" fill="#05080d" opacity="0.6"/>
+              <!-- Chasis del gabinete mural / pedestal -->
+              <rect x="340" y="220" width="136" height="340" rx="4" fill="#15202e" stroke="#31465f" stroke-width="2"/>
+              <rect x="348" y="228" width="120" height="318" rx="2" fill="#0c131d" stroke="#223246" stroke-width="1"/>
+
+              <!-- Cabezal identificador -->
+              <rect x="352" y="233" width="112" height="16" rx="1.5" fill="#131e2c"/>
+              <text x="408" y="244" text-anchor="middle" fill="#7dd3fc" font-size="7.5" font-weight="600" class="mono">COM-RACK · RED TI</text>
+
+              <!-- Bandeja ODF Fibra Óptica -->
+              <rect x="354" y="255" width="108" height="26" rx="1.5" fill="#162232" stroke="#2a3d55" stroke-width="1"/>
+              <circle cx="364" cy="268" r="2" fill="#06b6d4"/>
+              <circle cx="372" cy="268" r="2" fill="#06b6d4"/>
+              <rect x="384" y="263" width="68" height="10" rx="1" fill="#0a1018"/>
+              <path d="M388,268 H448" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="4 3"/>
+
+              <!-- Patch Panel Cat6A 24 puertos -->
+              <rect x="354" y="287" width="108" height="30" rx="1.5" fill="#182536" stroke="#2d4159" stroke-width="1"/>
+              <g fill="#090e15">
+                <rect x="360" y="293" width="96" height="7"/>
+                <rect x="360" y="304" width="96" height="7"/>
+              </g>
+
+              <!-- Switch Core Gestionable 24G + 4 SFP+ -->
+              <rect x="354" y="323" width="108" height="34" rx="1.5" fill="#1c2c40" stroke="#3b5472" stroke-width="1"/>
+              <g class="switch-leds">
+                <circle cx="363" cy="333" r="1.6" fill="#22c55e" class="net-blink-1"/>
+                <circle cx="370" cy="333" r="1.6" fill="#22c55e" class="net-blink-2"/>
+                <circle cx="377" cy="333" r="1.6" fill="#22c55e" class="net-blink-3"/>
+                <circle cx="384" cy="333" r="1.6" fill="#38bdf8" class="net-blink-1"/>
+                <circle cx="391" cy="333" r="1.6" fill="#22c55e" class="net-blink-2"/>
+                <circle cx="398" cy="333" r="1.6" fill="#22c55e"/>
+                <circle cx="405" cy="333" r="1.6" fill="#eab308" class="net-blink-3"/>
+                <circle cx="412" cy="333" r="1.6" fill="#22c55e" class="net-blink-1"/>
+                <rect x="426" y="330" width="28" height="18" rx="1" fill="#090f17" stroke="#38bdf8" stroke-width="0.8"/>
+              </g>
+              <!-- Latiguillos organizados entre patch panel y switch -->
+              <g stroke="#2563eb" stroke-width="1.4" fill="none" opacity="0.85">
+                <path d="M366,308 C366,320 364,322 364,330"/>
+                <path d="M376,308 C376,320 374,322 374,330"/>
+                <path d="M386,308 C386,320 384,322 384,330"/>
+                <path d="M396,308 C396,320 394,322 394,330"/>
+                <path d="M406,308 C406,320 404,322 404,330"/>
+              </g>
+
+              <!-- Router / Firewall de Borde -->
+              <rect x="354" y="365" width="108" height="30" rx="1.5" fill="#162334" stroke="#2c4059" stroke-width="1"/>
+              <circle cx="364" cy="380" r="2" fill="#22c55e"/>
+              <circle cx="372" cy="380" r="2" fill="#38bdf8" class="net-blink-2"/>
+              <text x="425" y="383" text-anchor="middle" fill="#64748b" font-size="7" class="mono">GW-EDU-10G</text>
+
+              <!-- Espacio inferior ventilado y organizador + respaldo DC -->
+              <rect x="354" y="403" width="108" height="84" rx="1.5" fill="url(#meshPerf)" stroke="#233348" stroke-width="1"/>
+              <rect x="354" y="495" width="108" height="42" rx="1.5" fill="#141f2d" stroke="#2b3f57" stroke-width="1"/>
+              <text x="408" y="516" text-anchor="middle" fill="#64748b" font-size="7" class="mono">PDU / BATERÍA RED</text>
+              <rect x="372" y="523" width="72" height="4" rx="1" fill="#0b1119"/>
+              <rect x="372" y="523" width="58" height="4" rx="1" fill="#22c55e"/>
+            </g>
+
+            <!-- Figura humana 2D articulada en primer plano del pasillo supervisado -->
+            <g id="humanFigureGroup" class="interactive-target human-hidden" data-component="persona" tabindex="0" role="button" aria-label="Persona desplazándose en la sala de servidores">
+              <g id="humanWalker" transform="translate(218, 376)">
+                <ellipse cx="26" cy="212" rx="24" ry="7" fill="#05080d" opacity="0.65"/>
+                <g class="leg-back">
+                  <path d="M22,126 L16,172 L14,205" stroke="#1e293b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  <rect x="8" y="201" width="18" height="8" rx="3" fill="#0f172a" stroke="#475569" stroke-width="1"/>
+                </g>
+                <g class="leg-front">
+                  <path d="M30,126 L36,172 L39,205" stroke="#28374d" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  <rect x="33" y="201" width="19" height="8" rx="3" fill="#0f172a" stroke="#64748b" stroke-width="1"/>
+                </g>
+                <path d="M12,56 Q26,50 40,56 L44,128 L10,128 Z" fill="#2563eb" stroke="#60a5fa" stroke-width="1.2"/>
+                <path d="M21,55 L26,86 L31,55" fill="#0f172a"/>
+                <line x1="23" y1="62" x2="26" y2="88" stroke="#bae6fd" stroke-width="1.2"/>
+                <rect x="22" y="88" width="9" height="12" rx="1.5" fill="#f8fafc" stroke="#38bdf8" stroke-width="0.8"/>
+                <g class="arm-front">
+                  <path d="M36,64 L48,96 L60,92" stroke="#1d4ed8" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                  <circle cx="62" cy="91" r="4.2" fill="#e2e8f0"/>
+                  <rect x="58" y="78" width="15" height="20" rx="2" transform="rotate(-14 65 88)" fill="#0f172a" stroke="#38bdf8" stroke-width="1.3"/>
+                </g>
+                <rect x="22" y="42" width="8" height="12" rx="2" fill="#cbd5e1"/>
+                <circle cx="27" cy="29" r="14" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1"/>
+                <path d="M13,27 Q14,12 29,13 Q41,14 40,25 Q33,20 22,22 Z" fill="#1e293b"/>
+                <rect x="26" y="25" width="12" height="5" rx="1.5" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
+              </g>
+            </g>
+
+            <!-- ==================== 7. RACK PRINCIPAL DE SERVIDORES 42U ==================== -->
+            <g id="mainServerRackGroup" class="interactive-target" data-component="rack" tabindex="0" role="button" aria-label="Rack principal de servidores institucionales 42U">
+              <!-- Sombra de base -->
+              <ellipse cx="620" cy="580" rx="126" ry="15" fill="#04070b" opacity="0.78"/>
+
+              <!-- Estructura exterior 42U -->
+              <rect id="mainRackFrame" x="506" y="156" width="228" height="420" rx="5" fill="url(#rackBodyGrad)" stroke="#3b526f" stroke-width="2.4"/>
+              <!-- Cavidad interna de 19 pulgadas -->
+              <rect x="520" y="170" width="200" height="392" rx="2" fill="#090e15" stroke="#25364b" stroke-width="1.2"/>
+
+              <!-- Rieles laterales numerados EIA-310 -->
+              <line x1="528" y1="170" x2="528" y2="562" stroke="#334863" stroke-width="2" stroke-dasharray="3 5"/>
+              <line x1="712" y1="170" x2="712" y2="562" stroke="#334863" stroke-width="2" stroke-dasharray="3 5"/>
+
+              <!-- Módulo superior de extracción y telemetría de gabinete -->
+              <rect x="532" y="175" width="176" height="26" rx="2" fill="#152232" stroke="#2e435d" stroke-width="1"/>
+              <text x="582" y="191" fill="#cbd5e1" font-size="8.5" font-weight="700" class="mono">RACK-01 · CORE</text>
+              <circle cx="668" cy="188" r="6" fill="#0b1119" stroke="#38bdf8" stroke-width="1"/>
+              <path d="M665,188 H671 M668,185 V191" stroke="#38bdf8" stroke-width="1.2" class="fan-spin-icon"/>
+              <circle cx="688" cy="188" r="6" fill="#0b1119" stroke="#38bdf8" stroke-width="1"/>
+              <path d="M685,188 H691 M688,185 V191" stroke="#38bdf8" stroke-width="1.2" class="fan-spin-icon"/>
+
+              <!-- Servidor 1: Cluster Académico Virtualización (2U) -->
+              <g transform="translate(532, 208)">
+                <rect width="176" height="42" rx="2" fill="#182638" stroke="#334a67" stroke-width="1.1"/>
+                <rect x="6" y="7" width="96" height="28" rx="1" fill="url(#meshPerf)" stroke="#26384f" stroke-width="0.8"/>
+                <!-- Bahías NVMe -->
+                <g fill="#0f1824" stroke="#2d425c" stroke-width="0.8">
+                  <rect x="108" y="8" width="11" height="26"/><rect x="122" y="8" width="11" height="26"/>
+                  <rect x="136" y="8" width="11" height="26"/>
+                </g>
+                <!-- Indicadores luminosos del servidor -->
+                <circle class="srv-health-led" cx="156" cy="15" r="2.4" fill="#22c55e"/>
+                <circle cx="165" cy="15" r="2.2" fill="#38bdf8" class="net-blink-1"/>
+                <circle class="srv-thermal-led" cx="156" cy="27" r="2.2" fill="#1e293b"/>
+                <text x="14" y="24" fill="#94a3b8" font-size="7.2" font-weight="600" class="mono">SRV-VM-01</text>
+              </g>
+
+              <!-- Servidor 2: Nodo Base de Datos Institucional (2U) -->
+              <g transform="translate(532, 256)">
+                <rect width="176" height="42" rx="2" fill="#182638" stroke="#334a67" stroke-width="1.1"/>
+                <rect x="6" y="7" width="96" height="28" rx="1" fill="url(#meshPerf)" stroke="#26384f" stroke-width="0.8"/>
+                <g fill="#0f1824" stroke="#2d425c" stroke-width="0.8">
+                  <rect x="108" y="8" width="11" height="26"/><rect x="122" y="8" width="11" height="26"/>
+                  <rect x="136" y="8" width="11" height="26"/>
+                </g>
+                <circle class="srv-health-led" cx="156" cy="15" r="2.4" fill="#22c55e"/>
+                <circle cx="165" cy="15" r="2.2" fill="#38bdf8" class="net-blink-3"/>
+                <circle class="srv-thermal-led" cx="156" cy="27" r="2.2" fill="#1e293b"/>
+                <text x="14" y="24" fill="#94a3b8" font-size="7.2" font-weight="600" class="mono">SRV-DB-02</text>
+              </g>
+
+              <!-- Cabina SAN RAID de Almacenamiento Masivo (4U - 12 bahías Hot-Swap) -->
+              <g transform="translate(532, 305)">
+                <rect width="176" height="68" rx="2" fill="#142030" stroke="#334a67" stroke-width="1.2"/>
+                <text x="10" y="13" fill="#7dd3fc" font-size="6.8" font-weight="600" class="mono">SAN-STORAGE · 144 TB RAID</text>
+                <!-- Matriz 4x3 de bandejas de discos -->
+                <g fill="#0c141f" stroke="#2b3f57" stroke-width="0.9">
+                  <rect x="8" y="18" width="36" height="13" rx="1"/><rect x="48" y="18" width="36" height="13" rx="1"/>
+                  <rect x="88" y="18" width="36" height="13" rx="1"/><rect x="128" y="18" width="36" height="13" rx="1"/>
+                  <rect x="8" y="34" width="36" height="13" rx="1"/><rect x="48" y="34" width="36" height="13" rx="1"/>
+                  <rect x="88" y="34" width="36" height="13" rx="1"/><rect x="128" y="34" width="36" height="13" rx="1"/>
+                  <rect x="8" y="50" width="36" height="13" rx="1"/><rect x="48" y="50" width="36" height="13" rx="1"/>
+                  <rect x="88" y="50" width="36" height="13" rx="1"/><rect x="128" y="50" width="36" height="13" rx="1"/>
+                </g>
+                <!-- LEDs miniatura de actividad en bahías -->
+                <g fill="#22c55e">
+                  <circle cx="39" cy="24.5" r="1.3" class="net-blink-2"/><circle cx="79" cy="24.5" r="1.3"/>
+                  <circle cx="119" cy="24.5" r="1.3" class="net-blink-1"/><circle cx="159" cy="24.5" r="1.3"/>
+                  <circle cx="39" cy="40.5" r="1.3"/><circle cx="79" cy="40.5" r="1.3" class="net-blink-3"/>
+                  <circle cx="119" cy="40.5" r="1.3"/><circle cx="159" cy="40.5" r="1.3" class="net-blink-2"/>
+                  <circle cx="39" cy="56.5" r="1.3" class="net-blink-1"/><circle cx="79" cy="56.5" r="1.3"/>
+                  <circle cx="119" cy="56.5" r="1.3" class="net-blink-3"/><circle cx="159" cy="56.5" r="1.3"/>
+                </g>
+              </g>
+
+              <!-- Servidor 3: Servicios Académicos y Directorio (2U) -->
+              <g transform="translate(532, 380)">
+                <rect width="176" height="42" rx="2" fill="#182638" stroke="#334a67" stroke-width="1.1"/>
+                <rect x="6" y="7" width="118" height="28" rx="1" fill="url(#meshPerf)" stroke="#26384f" stroke-width="0.8"/>
+                <circle class="srv-health-led" cx="144" cy="15" r="2.4" fill="#22c55e"/>
+                <circle cx="154" cy="15" r="2.2" fill="#38bdf8" class="net-blink-2"/>
+                <circle class="srv-thermal-led" cx="144" cy="27" r="2.2" fill="#1e293b"/>
+                <text x="14" y="24" fill="#94a3b8" font-size="7.2" font-weight="600" class="mono">SRV-AUTH-03</text>
+              </g>
+
+              <!-- PDU Distribución Eléctrica + Panel Ciego de Flujo (2U) -->
+              <g transform="translate(532, 429)">
+                <rect width="176" height="32" rx="2" fill="#121c29" stroke="#2c3f57" stroke-width="1"/>
+                <rect x="8" y="8" width="44" height="16" rx="1.5" fill="#070c12" stroke="#1e293b" stroke-width="1"/>
+                <text x="30" y="19" text-anchor="middle" fill="#38bdf8" font-size="8" font-weight="700" class="mono">228V</text>
+                <g fill="#090e15" stroke="#334155" stroke-width="0.8">
+                  <rect x="62" y="10" width="14" height="12"/><rect x="80" y="10" width="14" height="12"/>
+                  <rect x="98" y="10" width="14" height="12"/><rect x="116" y="10" width="14" height="12"/>
+                  <rect x="134" y="10" width="14" height="12"/>
+                </g>
+                <circle cx="162" cy="16" r="2.5" fill="#22c55e"/>
+              </g>
+
+              <!-- Unidad UPS Online Doble Conversión (Inferior 4U) -->
+              <g transform="translate(532, 468)">
+                <rect width="176" height="84" rx="2" fill="#15202e" stroke="#364d69" stroke-width="1.3"/>
+                <rect x="10" y="12" width="66" height="28" rx="2" fill="#09131d" stroke="#28425c" stroke-width="1"/>
+                <text x="43" y="24" text-anchor="middle" fill="#38bdf8" font-size="7" font-weight="600" class="mono">UPS ONLINE</text>
+                <rect x="18" y="30" width="50" height="4" rx="1" fill="#0f172a"/>
+                <rect x="18" y="30" width="44" height="4" rx="1" fill="#22c55e"/>
+                <rect x="86" y="12" width="80" height="60" rx="1.5" fill="url(#meshPerf)" stroke="#233449" stroke-width="1"/>
+                <text x="43" y="60" text-anchor="middle" fill="#64748b" font-size="7.5" font-weight="700" class="mono">3000 VA</text>
+              </g>
+
+              <!-- Patas niveladoras reforzadas -->
+              <rect x="520" y="576" width="18" height="8" rx="1" fill="#334155"/>
+              <rect x="702" y="576" width="18" height="8" rx="1" fill="#334155"/>
+
+              <!-- ESCENARIO DIDÁCTICO DE INCENDIO (oculto salvo activación explícita del Escenario 5 / botón de fuego) -->
+              <g id="fireSceneGroup" class="fire-scene-group" opacity="0" pointer-events="none">
+                <ellipse cx="622" cy="462" rx="82" ry="38" fill="#ea580c" opacity="0.36" filter="url(#softGlow)"/>
+                <path class="flame-outer" d="M562,476 Q550,432 578,396 Q586,422 598,378 Q616,412 626,364 Q646,408 656,384 Q676,422 668,476 Z" fill="#ea580c" opacity="0.9"/>
+                <path class="flame-mid" d="M576,476 Q570,440 592,414 Q604,432 616,396 Q632,426 642,408 Q658,438 652,476 Z" fill="#f97316" opacity="0.95"/>
+                <path class="flame-core" d="M592,476 Q590,450 606,432 Q618,446 626,422 Q638,446 638,476 Z" fill="#fde047" opacity="0.95"/>
+              </g>
+            </g>
+
+            <!-- ==================== 8. SENSORES AMBIENTALES (MQ-2 y DHT22) ==================== -->
+            <!-- Sensor de Gases MQ-2 -->
+            <g id="mq2SensorGroup" class="interactive-target" data-component="mq2" tabindex="0" role="button" aria-label="Sensor electroquímico de gases y humo MQ-2">
+              <rect x="752" y="150" width="48" height="52" rx="4" fill="#131f2e" stroke="#334863" stroke-width="1.4"/>
+              <!-- Módulo PCB + Malla cilíndrica de acero inoxidable característica del MQ-2 -->
+              <rect x="760" y="160" width="32" height="24" rx="2" fill="#1e3a5f" stroke="#3b82f6" stroke-width="0.9"/>
+              <circle cx="776" cy="172" r="11" fill="#94a3b8" stroke="#e2e8f0" stroke-width="1.2"/>
+              <circle cx="776" cy="172" r="8" fill="url(#meshPerf)" stroke="#475569" stroke-width="0.8"/>
+              <path d="M776,161 V183 M765,172 H787 M768,164 L784,180 M784,164 L768,180" stroke="#cbd5e1" stroke-width="0.7" opacity="0.8"/>
+              <circle id="mq2StatusDot" cx="792" cy="156" r="2.5" fill="#22c55e"/>
+              <!-- Etiqueta de lectura rápida -->
+              <rect x="744" y="206" width="64" height="26" rx="3" fill="#0b1119" stroke="#273950" stroke-width="1"/>
+              <text x="776" y="216" text-anchor="middle" fill="#64748b" font-size="6.8" font-weight="600">MQ-2 ADC</text>
+              <text id="svgMq2Readout" x="776" y="227" text-anchor="middle" fill="#e2e8f0" font-size="8.5" font-weight="700" class="mono">—</text>
+            </g>
+
+            <!-- Sensor Digital DHT22 (Temperatura y Humedad) -->
+            <g id="dht22SensorGroup" class="interactive-target" data-component="dht22" tabindex="0" role="button" aria-label="Sensor digital de temperatura y humedad DHT22">
+              <rect id="dht22FrameBox" x="752" y="274" width="48" height="62" rx="4" fill="#131f2e" stroke="#334863" stroke-width="1.4"/>
+              <!-- Lengüeta superior con orificio de fijación del AM2302/DHT22 -->
+              <rect x="769" y="279" width="14" height="7" rx="2" fill="#e2e8f0"/>
+              <circle cx="776" cy="282.5" r="1.8" fill="#131f2e"/>
+              <!-- Cuerpo blanco ranurado clásico del DHT22 -->
+              <rect x="762" y="285" width="28" height="34" rx="2" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1"/>
+              <g stroke="#94a3b8" stroke-width="1.1">
+                <line x1="766" y1="291" x2="786" y2="291"/>
+                <line x1="766" y1="296" x2="786" y2="296"/>
+                <line x1="766" y1="301" x2="786" y2="301"/>
+                <line x1="766" y1="306" x2="786" y2="306"/>
+                <line x1="766" y1="311" x2="786" y2="311"/>
+              </g>
+              <!-- 4 pines inferiores -->
+              <g stroke="#eab308" stroke-width="1.4">
+                <line x1="768" y1="319" x2="768" y2="328"/>
+                <line x1="773" y1="319" x2="773" y2="328"/>
+                <line x1="779" y1="319" x2="779" y2="328"/>
+                <line x1="784" y1="319" x2="784" y2="328"/>
+              </g>
+
+              <!-- Insignia visual de error cuando fallo = true -->
+              <g id="dhtFaultBadge" opacity="0">
+                <rect x="748" y="270" width="56" height="70" rx="5" fill="none" stroke="#f43f5e" stroke-width="2" stroke-dasharray="4 3"/>
+                <circle cx="798" cy="276" r="9" fill="#e11d48" stroke="#fda4af" stroke-width="1.2"/>
+                <path d="M798,271.5 V276.8" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+                <circle cx="798" cy="280" r="1.1" fill="#ffffff"/>
+              </g>
+
+              <!-- Lectura en vivo junto al DHT22 -->
+              <rect x="740" y="340" width="72" height="30" rx="3" fill="#0b1119" stroke="#273950" stroke-width="1"/>
+              <text x="776" y="350" text-anchor="middle" fill="#64748b" font-size="6.8" font-weight="600">DHT22</text>
+              <text id="svgDhtReadout" x="776" y="363" text-anchor="middle" fill="#e2e8f0" font-size="8" font-weight="700" class="mono">— °C · — %</text>
+            </g>
+
+            <!-- ==================== 9. COMPUERTA MOTORIZADA DE VENTILACIÓN Y REJILLAS ==================== -->
+            <!-- Ducto HVAC superior hacia la compuerta -->
+            <path d="M980,86 L1022,126 H1128 L1135,86 Z" fill="#182434" stroke="#2d4057" stroke-width="1.2"/>
+
+            <!-- Compuerta motorizada controlada por Servo -->
+            <g id="ventilationDamperGroup" class="interactive-target" data-component="compuerta" tabindex="0" role="button" aria-label="Compuerta motorizada de ventilación accionada por servomotor">
+              <!-- Marco de acero galvanizado -->
+              <rect x="1020" y="126" width="108" height="122" rx="4" fill="#172332" stroke="#3e5673" stroke-width="2.2"/>
+              <rect x="1029" y="135" width="72" height="104" rx="2" fill="#091019" stroke="#27394f" stroke-width="1.2"/>
+
+              <!-- 4 Álabe/lamas giratorias sincronizadas (rotan de cerradas a abiertas según estado confirmado) -->
+              <g id="damperLouvers">
+                <g class="damper-blade" id="blade1" transform="translate(1065, 150)">
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
+                </g>
+                <g class="damper-blade" id="blade2" transform="translate(1065, 175)">
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
+                </g>
+                <g class="damper-blade" id="blade3" transform="translate(1065, 200)">
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
+                </g>
+                <g class="damper-blade" id="blade4" transform="translate(1065, 225)">
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
+                </g>
+              </g>
+
+              <!-- Servomotor lateral y biela mecánica -->
+              <rect x="1104" y="166" width="20" height="42" rx="3" fill="#1d4ed8" stroke="#60a5fa" stroke-width="1.1"/>
+              <circle cx="1114" cy="180" r="6" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
+              <line id="servoArmLine" x1="1114" y1="180" x2="1114" y2="168" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/>
+
+              <!-- Placa de estado confirmado de la compuerta -->
+              <rect x="1020" y="253" width="108" height="26" rx="3" fill="#0b1119" stroke="#283a52" stroke-width="1"/>
+              <text x="1074" y="263" text-anchor="middle" fill="#64748b" font-size="6.8" font-weight="600">COMPUERTA HVAC</text>
+              <text id="svgDamperState" x="1074" y="274" text-anchor="middle" fill="#94a3b8" font-size="8.2" font-weight="700" class="mono">CERRADA · 0°</text>
+            </g>
+
+            <!-- Rejillas pasivas de retorno (pared derecha y piso perforado) -->
+            <g id="ventGrillesGroup" class="interactive-target" data-component="rejillas" tabindex="0" role="button" aria-label="Rejillas de ventilación y retorno de aire">
+              <!-- Rejilla mural inferior -->
+              <rect x="1026" y="432" width="96" height="82" rx="3" fill="#131e2c" stroke="#31465f" stroke-width="1.6"/>
+              <g stroke="#293b52" stroke-width="2.2">
+                <line x1="1034" y1="444" x2="1114" y2="444"/><line x1="1034" y1="454" x2="1114" y2="454"/>
+                <line x1="1034" y1="464" x2="1114" y2="464"/><line x1="1034" y1="474" x2="1114" y2="474"/>
+                <line x1="1034" y1="484" x2="1114" y2="484"/><line x1="1034" y1="494" x2="1114" y2="494"/>
+                <line x1="1034" y1="504" x2="1114" y2="504"/>
+              </g>
+              <!-- Baldosas perforadas de impulsión frente al rack -->
+              <polygon points="502,612 736,612 748,644 490,644" fill="#0d1520" stroke="#2c415b" stroke-width="1.2"/>
+              <g stroke="#24374e" stroke-width="1.2">
+                <line x1="504" y1="620" x2="736" y2="620"/>
+                <line x1="499" y1="628" x2="741" y2="628"/>
+                <line x1="495" y1="636" x2="745" y2="636"/>
+              </g>
+            </g>
+
+            <!-- ==================== 10. GABINETE DE CONTROL RACKSENTINEL (ESP32, LCD, 5 LEDs, BUZZER, CONTROLES) ==================== -->
+            <g id="controlUnitEnclosure">
+              <!-- Reflejos suaves de los 5 LEDs sobre la pared cercana -->
+              <g id="ledWallReflections" pointer-events="none">
+                <circle id="reflectGreen" cx="840" cy="402" r="34" fill="#22c55e" opacity="0" filter="url(#softGlow)"/>
+                <circle id="reflectYellow" cx="874" cy="402" r="34" fill="#eab308" opacity="0" filter="url(#softGlow)"/>
+                <circle id="reflectRed" cx="908" cy="402" r="38" fill="#ef4444" opacity="0" filter="url(#softGlow)"/>
+                <circle id="reflectBlue" cx="942" cy="402" r="34" fill="#3b82f6" opacity="0" filter="url(#softGlow)"/>
+                <circle id="reflectOrange" cx="976" cy="402" r="34" fill="#f97316" opacity="0" filter="url(#softGlow)"/>
+              </g>
+
+              <!-- Chasis del tablero mural RackSentinel -->
+              <rect x="818" y="218" width="182" height="318" rx="6" fill="#131e2c" stroke="#3c5473" stroke-width="2.2"/>
+              <rect x="825" y="225" width="168" height="304" rx="4" fill="#0d1520" stroke="#25364b" stroke-width="1"/>
+              <text x="909" y="239" text-anchor="middle" fill="#94a3b8" font-size="7.8" font-weight="700" letter-spacing="0.8">NODO RACKSENTINEL · ESP32</text>
+
+              <!-- 10.A Pantalla LCD 20x4 integrada en el tablero -->
+              <g id="svgLcdComponent" class="interactive-target" data-component="lcd" tabindex="0" role="button" aria-label="Pantalla electrónica LCD de 20 columnas por 4 filas">
+                <rect x="832" y="246" width="154" height="68" rx="3" fill="#17281e" stroke="#2f4f3e" stroke-width="1.8"/>
+                <rect id="svgLcdBacklight" x="836" y="250" width="146" height="60" rx="1.5" fill="#132a1d"/>
+                <text id="svgLcdRow0" x="841" y="263" fill="#86efac" font-size="8.2" class="mono" xml:space="preserve">RACKSENTINEL  20x4  </text>
+                <text id="svgLcdRow1" x="841" y="277" fill="#86efac" font-size="8.2" class="mono" xml:space="preserve">ESPERANDO ENLACE... </text>
+                <text id="svgLcdRow2" x="841" y="291" fill="#86efac" font-size="8.2" class="mono" xml:space="preserve">T: --.-C  H: --.-%  </text>
+                <text id="svgLcdRow3" x="841" y="305" fill="#86efac" font-size="8.2" class="mono" xml:space="preserve">EST: SIN CONEXION   </text>
+              </g>
+
+              <!-- 10.B Cinco Indicadores LED (Verde, Amarillo, Rojo, Azul, Naranja) -->
+              <g id="svgLedsBank" class="interactive-target" data-component="leds" tabindex="0" role="button" aria-label="Banco de cinco indicadores LED de estado">
+                <rect x="832" y="322" width="154" height="48" rx="3" fill="#111b28" stroke="#243549" stroke-width="1"/>
+                <!-- Verde: Normal -->
+                <g transform="translate(848, 341)">
+                  <circle cx="0" cy="0" r="8" fill="#162231" stroke="#475569" stroke-width="1.3"/>
+                  <circle id="ledGreenCore" cx="0" cy="0" r="5.5" fill="#143322"/>
+                  <text x="0" y="19" text-anchor="middle" fill="#94a3b8" font-size="6.3" font-weight="700" class="mono">NORM</text>
+                </g>
+                <!-- Amarillo: Ambiental / Parpadeo en Fallo -->
+                <g transform="translate(878, 341)">
+                  <circle cx="0" cy="0" r="8" fill="#162231" stroke="#475569" stroke-width="1.3"/>
+                  <circle id="ledYellowCore" cx="0" cy="0" r="5.5" fill="#362c11"/>
+                  <text x="0" y="19" text-anchor="middle" fill="#94a3b8" font-size="6.3" font-weight="700" class="mono">AMB</text>
+                </g>
+                <!-- Rojo: Gases -->
+                <g transform="translate(909, 341)">
+                  <circle cx="0" cy="0" r="8" fill="#162231" stroke="#475569" stroke-width="1.3"/>
+                  <circle id="ledRedCore" cx="0" cy="0" r="5.5" fill="#381519"/>
+                  <text x="0" y="19" text-anchor="middle" fill="#94a3b8" font-size="6.3" font-weight="700" class="mono">GAS</text>
+                </g>
+                <!-- Azul: Vigilancia -->
+                <g transform="translate(940, 341)">
+                  <circle cx="0" cy="0" r="8" fill="#162231" stroke="#475569" stroke-width="1.3"/>
+                  <circle id="ledBlueCore" cx="0" cy="0" r="5.5" fill="#132542"/>
+                  <text x="0" y="19" text-anchor="middle" fill="#94a3b8" font-size="6.3" font-weight="700" class="mono">VIG</text>
+                </g>
+                <!-- Naranja: Movimiento detectado -->
+                <g transform="translate(970, 341)">
+                  <circle cx="0" cy="0" r="8" fill="#162231" stroke="#475569" stroke-width="1.3"/>
+                  <circle id="ledOrangeCore" cx="0" cy="0" r="5.5" fill="#3a2010"/>
+                  <text x="0" y="19" text-anchor="middle" fill="#94a3b8" font-size="6.3" font-weight="700" class="mono">MOV</text>
+                </g>
+              </g>
+
+              <!-- 10.C Placa ESP32 DevKit -->
+              <g id="svgEsp32Module" class="interactive-target" data-component="esp32" tabindex="0" role="button" aria-label="Microcontrolador principal ESP32 conectado a Wokwi">
+                <rect x="832" y="378" width="96" height="82" rx="3" fill="#13243a" stroke="#2d4a6d" stroke-width="1.2"/>
+                <!-- Hileras de pines dorados -->
+                <g fill="#eab308">
+                  <rect x="836" y="384" width="3" height="3"/><rect x="836" y="391" width="3" height="3"/>
+                  <rect x="836" y="398" width="3" height="3"/><rect x="836" y="405" width="3" height="3"/>
+                  <rect x="836" y="412" width="3" height="3"/><rect x="836" y="419" width="3" height="3"/>
+                  <rect x="836" y="426" width="3" height="3"/><rect x="836" y="433" width="3" height="3"/>
+                  <rect x="836" y="440" width="3" height="3"/><rect x="836" y="447" width="3" height="3"/>
+                  <rect x="921" y="384" width="3" height="3"/><rect x="921" y="391" width="3" height="3"/>
+                  <rect x="921" y="398" width="3" height="3"/><rect x="921" y="405" width="3" height="3"/>
+                  <rect x="921" y="412" width="3" height="3"/><rect x="921" y="419" width="3" height="3"/>
+                  <rect x="921" y="426" width="3" height="3"/><rect x="921" y="433" width="3" height="3"/>
+                  <rect x="921" y="440" width="3" height="3"/><rect x="921" y="447" width="3" height="3"/>
+                </g>
+                <!-- Blindaje metálico RF ESP-WROOM-32 -->
+                <rect x="849" y="392" width="62" height="44" rx="2" fill="#94a3b8" stroke="#cbd5e1" stroke-width="1"/>
+                <rect x="857" y="382" width="46" height="10" rx="1" fill="#0f172a" stroke="#475569" stroke-width="0.8"/>
+                <path d="M862,389 V385 H868 V389 H874 V385 H880 V389 H886 V385 H894" stroke="#eab308" stroke-width="1" fill="none"/>
+                <text x="880" y="413" text-anchor="middle" fill="#0f172a" font-size="8" font-weight="700" class="mono">ESP32</text>
+                <text x="880" y="424" text-anchor="middle" fill="#1e293b" font-size="6.2" font-weight="600" class="mono">WROOM-32</text>
+                <!-- LED encendido y telemetría MQTT en placa -->
+                <circle cx="860" cy="448" r="2.2" fill="#ef4444"/>
+                <circle id="esp32TxLed" cx="898" cy="448" r="2.2" fill="#334155"/>
+                <rect x="872" y="453" width="16" height="7" rx="1" fill="#64748b"/>
+              </g>
+
+              <!-- 10.D Alarma Sonora (Buzzer Piezoeléctrico) -->
+              <g id="svgBuzzerModule" class="interactive-target" data-component="alarma" tabindex="0" role="button" aria-label="Alarma sonora piezoeléctrica controlada por PWM">
+                <rect x="934" y="378" width="52" height="82" rx="3" fill="#111b28" stroke="#243549" stroke-width="1"/>
+                <circle cx="960" cy="410" r="18" fill="#0b1119" stroke="#475569" stroke-width="1.5"/>
+                <circle id="buzzerCoreRing" cx="960" cy="410" r="6" fill="#1e293b" stroke="#64748b" stroke-width="1"/>
+                <!-- Ondas acústicas animadas cuando tono > 0 -->
+                <g id="buzzerSoundWaves" opacity="0" pointer-events="none">
+                  <circle class="sound-ring ring-1" cx="960" cy="410" r="14" fill="none" stroke="#f59e0b" stroke-width="1.6"/>
+                  <circle class="sound-ring ring-2" cx="960" cy="410" r="22" fill="none" stroke="#f97316" stroke-width="1.2"/>
+                </g>
+                <text x="960" y="441" text-anchor="middle" fill="#64748b" font-size="6.4" font-weight="600">BUZZER</text>
+                <text id="svgBuzzerFreq" x="960" y="453" text-anchor="middle" fill="#94a3b8" font-size="7.8" font-weight="700" class="mono">0 Hz</text>
+              </g>
+
+              <!-- 10.E Interruptor de Vigilancia + Pulsador de Reconocimiento ACK en tablero -->
+              <g id="svgSwitchVigilancia" class="interactive-target" data-component="sw_vigilancia" tabindex="0" role="button" aria-label="Interruptor de activación de vigilancia PIR">
+                <rect x="832" y="468" width="74" height="52" rx="3" fill="#111b28" stroke="#26384f" stroke-width="1"/>
+                <text x="869" y="481" text-anchor="middle" fill="#94a3b8" font-size="6.4" font-weight="600">SW VIGILANCIA</text>
+                <rect id="svgVigTrack" x="849" y="488" width="40" height="16" rx="8" fill="#1e293b" stroke="#475569" stroke-width="1.2"/>
+                <circle id="svgVigKnob" cx="858" cy="496" r="6" fill="#94a3b8"/>
+                <text id="svgVigStateLabel" x="869" y="515" text-anchor="middle" fill="#64748b" font-size="6.8" font-weight="700" class="mono">INACTIVA</text>
+              </g>
+
+              <g id="svgBtnAck" class="interactive-target" data-component="btn_ack" tabindex="0" role="button" aria-label="Pulsador físico de reconocimiento de alerta ACK">
+                <rect x="912" y="468" width="74" height="52" rx="3" fill="#111b28" stroke="#26384f" stroke-width="1"/>
+                <text x="949" y="481" text-anchor="middle" fill="#94a3b8" font-size="6.4" font-weight="600">PULSADOR ACK</text>
+                <circle cx="949" cy="497" r="11" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+                <circle id="svgAckCap" cx="949" cy="497" r="7.5" fill="#0284c7"/>
+                <text id="svgAckLabel" x="949" y="516" text-anchor="middle" fill="#7dd3fc" font-size="6.6" font-weight="700" class="mono">SILENCIAR</text>
+              </g>
+            </g>
+          </svg>
+
+          <!-- Canvas de alta densidad para partículas ambientales (ondas de calor, humo, condensación, polvo, flujo de aire) -->
+            <canvas id="fxCanvas" class="fx-canvas" aria-hidden="true"></canvas>
+          </div>
+
+          <!-- Módulo ampliado LCD 20x4 de alta legibilidad para proyección en aula -->
+          <aside class="lcd-hud-widget" id="lcdHudWidget" aria-label="Vista ampliada de pantalla LCD 20 por 4">
+            <div class="lcd-hud-header">
+              <span>LCD 20×4 · HD44780 I2C</span>
+              <button type="button" id="btnToggleLcdZoom" class="lcd-min-btn" title="Minimizar o expandir réplica LCD">—</button>
+            </div>
+            <div class="lcd-screen-bezel" id="lcdScreenBezel">
+              <pre id="lcdZoomRow0" class="lcd-line">RACKSENTINEL  20x4  </pre>
+              <pre id="lcdZoomRow1" class="lcd-line">ESPERANDO ENLACE... </pre>
+              <pre id="lcdZoomRow2" class="lcd-line">T: --.-C  H: --.-%  </pre>
+              <pre id="lcdZoomRow3" class="lcd-line">EST: SIN CONEXION   </pre>
+            </div>
+          </aside>
+
+          <!-- Tarjeta contextual al seleccionar cualquier componente de la sala -->
+          <aside class="component-inspector" id="componentInspector" hidden aria-live="polite">
+            <div class="inspector-head">
+              <div>
+                <span class="inspector-cat" id="inspectorCategory">Sensor</span>
+                <h3 id="inspectorTitle">Componente</h3>
+              </div>
+              <button type="button" id="btnCloseInspector" class="btn-close-sm" aria-label="Cerrar ficha del componente">×</button>
+            </div>
+            <p class="inspector-desc" id="inspectorDesc"></p>
+            <div class="inspector-state-row">
+              <span>Estado actual confirmado</span>
+              <strong id="inspectorState" class="mono">—</strong>
+            </div>
+            <div class="inspector-actions" id="inspectorActions" hidden>
+              <button type="button" id="inspectorQuickBtn" class="btn-secondary-sm"></button>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Pie sutil de la escena con pista de interacción -->
+        <div class="stage-footer-bar">
+          <span>Haz clic en cualquier sensor, gabinete, puerta, LED, pantalla LCD o compuerta para inspeccionar su función y estado en vivo.</span>
+          <span class="shortcut-hint">Atajos: <kbd>1</kbd>–<kbd>9</kbd> Escenarios · <kbd>K</kbd> ACK · <kbd>P</kbd> Panel · <kbd>F</kbd> Pantalla completa · <kbd>M</kbd> Audio</span>
+        </div>
+      </section>
+
+      <!-- Sección secundaria: Gráficos en tiempo real e historial de eventos de la sesión -->
+      <section class="telemetry-deck" aria-label="Métricas en tiempo real e historial de eventos de la sesión">
+        <div class="charts-card">
+          <div class="section-head">
+            <div>
+              <h2>Telemetría en Tiempo Real (ESP32 → MQTT)</h2>
+              <p class="section-note">Trazado continuo a partir de los mensajes recibidos durante la sesión activa.</p>
+            </div>
+            <div class="live-readouts-strip">
+              <div class="mini-metric">
+                <span>Temp.</span>
+                <strong id="metricTemp" class="mono" data-color="amber">—</strong>
+              </div>
+              <div class="mini-metric">
+                <span>Humedad</span>
+                <strong id="metricHum" class="mono" data-color="cyan">—</strong>
+              </div>
+              <div class="mini-metric">
+                <span>Gas / Filtrado</span>
+                <strong id="metricGas" class="mono" data-color="red">—</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="chart-box">
+              <div class="chart-box-head">
+                <span>Temperatura (°C)</span>
+                <strong id="chartValTemp" class="mono">—</strong>
+              </div>
+              <canvas id="chartTemp" width="320" height="92" aria-label="Gráfico temporal de temperatura"></canvas>
+            </div>
+            <div class="chart-box">
+              <div class="chart-box-head">
+                <span>Humedad (%)</span>
+                <strong id="chartValHum" class="mono">—</strong>
+              </div>
+              <canvas id="chartHum" width="320" height="92" aria-label="Gráfico temporal de humedad"></canvas>
+            </div>
+            <div class="chart-box">
+              <div class="chart-box-head">
+                <span>Gases MQ-2 (ADC)</span>
+                <strong id="chartValGas" class="mono">—</strong>
+              </div>
+              <canvas id="chartGas" width="320" height="92" aria-label="Gráfico temporal de gases ADC"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="history-card">
+          <div class="section-head">
+            <div>
+              <h2>Historial de Eventos de Sesión</h2>
+              <p class="section-note">Generado exclusivamente con cambios confirmados por MQTT en esta sesión web (no lee la NVS interna del ESP32).</p>
+            </div>
+            <button type="button" id="btnClearLog" class="btn-ghost-xs">Limpiar vista</button>
+          </div>
+          <ul class="event-log-list" id="eventLogList" aria-live="polite">
+            <li class="event-empty">Esperando paquetes de estado desde Wokwi para registrar transiciones…</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- Columna derecha: Panel lateral compacto de controles y escenarios -->
+    <aside class="control-sidebar" id="controlSidebar" aria-label="Panel de controles interactivos y escenarios">
+      <!-- Bloque 1: Modo de operación y sincronización -->
+      <section class="panel-block mode-control-block">
+        <div class="block-header">
+          <h2>Control Bidireccional MQTT</h2>
+          <span class="client-id-tag mono" id="clientIdTag" title="Identificador MQTT único de esta sesión">ID: —</span>
+        </div>
+
+        <div class="mode-buttons-row">
+          <button type="button" id="btnActivateWeb" class="btn-primary" disabled>Activar modo web</button>
+          <button type="button" id="btnReturnLocal" class="btn-secondary" disabled>Volver a Wokwi</button>
+        </div>
+
+        <p class="mode-feedback-msg" id="modeFeedbackMsg">Esperando conexión activa con el ESP32 en Wokwi…</p>
+
+        <!-- Comparativa clara: Enviado desde Web vs Confirmado por ESP32 -->
+        <div class="sync-comparison-table" aria-label="Comparación entre entradas web y lecturas confirmadas por el ESP32">
+          <div class="sync-row sync-head">
+            <span>Variable</span>
+            <span>Enviado Web</span>
+            <span>ESP32 Real</span>
+          </div>
+          <div class="sync-row">
+            <span>Temperatura</span>
+            <span id="sentTempText" class="mono sent-val">—</span>
+            <strong id="confTempText" class="mono conf-val">—</strong>
+          </div>
+          <div class="sync-row">
+            <span>Humedad</span>
+            <span id="sentHumText" class="mono sent-val">—</span>
+            <strong id="confHumText" class="mono conf-val">—</strong>
+          </div>
+          <div class="sync-row">
+            <span>Gases ADC</span>
+            <span id="sentGasText" class="mono sent-val">—</span>
+            <strong id="confGasText" class="mono conf-val">—</strong>
+          </div>
+          <div class="sync-row">
+            <span>Vigilancia / Mov.</span>
+            <span id="sentSecText" class="mono sent-val">—</span>
+            <strong id="confSecText" class="mono conf-val">—</strong>
+          </div>
+          <div class="sync-row">
+            <span>Compuerta / Tono</span>
+            <span class="mono sent-val">Auto ESP32</span>
+            <strong id="confActText" class="mono conf-val">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bloque 2: Controles interactivos de entradas hacia el ESP32 -->
+      <fieldset id="webControlsFieldset" class="panel-fieldset" disabled>
+        <section class="panel-block">
+          <div class="block-header">
+            <h2>Entradas Simuladas (Web → ESP32)</h2>
+            <button type="button" id="btnResetNormal" class="btn-ghost-xs" title="Restablecer entradas a valores normales">Restablecer</button>
+          </div>
+
+          <!-- Deslizador Temperatura -->
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="inputTemp">Temperatura ambiental</label>
+              <output id="outTemp" for="inputTemp" class="mono">25.0 °C</output>
+            </div>
+            <input type="range" id="inputTemp" min="-40" max="80" step="0.5" value="25">
+            <div class="slider-scale"><span>-40 °C</span><span>25 °C</span><span>80 °C</span></div>
+          </div>
+
+          <!-- Deslizador Humedad -->
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="inputHum">Humedad relativa</label>
+              <output id="outHum" for="inputHum" class="mono">50 %</output>
+            </div>
+            <input type="range" id="inputHum" min="0" max="100" step="1" value="50">
+            <div class="slider-scale">
+              <button type="button" class="scale-quick-btn" data-hum-quick="18" title="Probar humedad reducida (ambiente seco)">Seco 18%</button>
+              <button type="button" class="scale-quick-btn" data-hum-quick="50" title="Humedad normal">Normal 50%</button>
+              <button type="button" class="scale-quick-btn" data-hum-quick="85" title="Humedad elevada">Húmedo 85%</button>
+            </div>
+          </div>
+
+          <!-- Deslizador Gases -->
+          <div class="slider-group">
+            <div class="slider-label-row">
+              <label for="inputGas">Sensor MQ-2 (Gases)</label>
+              <output id="outGas" for="inputGas" class="mono">3000 ADC</output>
+            </div>
+            <input type="range" id="inputGas" min="0" max="4095" step="5" value="3000">
+            <div class="slider-scale"><span>0 ADC</span><span>3000</span><span>4095 ADC</span></div>
+          </div>
+
+          <!-- Interruptores de eventos discretos -->
+          <div class="toggles-list">
+            <label class="switch-row" for="chkVigilancia">
+              <span class="switch-text">
+                <strong>Vigilancia PIR activa</strong>
+                <small>Habilita supervisión de movimiento en sala</small>
+              </span>
+              <input type="checkbox" id="chkVigilancia">
+              <span class="switch-ui"></span>
+            </label>
+
+            <label class="switch-row" for="chkMovimiento">
+              <span class="switch-text">
+                <strong>Simular movimiento (Ingreso)</strong>
+                <small>Abre la puerta e ingresa personal a la sala</small>
+              </span>
+              <input type="checkbox" id="chkMovimiento">
+              <span class="switch-ui"></span>
+            </label>
+
+            <label class="switch-row" for="chkFalloDht">
+              <span class="switch-text">
+                <strong>Simular fallo DHT22</strong>
+                <small>Interrumpe lecturas válidas de temp. y humedad</small>
+              </span>
+              <input type="checkbox" id="chkFalloDht">
+              <span class="switch-ui"></span>
+            </label>
+
+            <label class="switch-row" for="chkFireVisual">
+              <span class="switch-text">
+                <strong>Escenario didáctico de incendio</strong>
+                <small>Envía 65 °C + 4095 ADC y muestra llamas ilustrativas</small>
+              </span>
+              <input type="checkbox" id="chkFireVisual">
+              <span class="switch-ui"></span>
+            </label>
+          </div>
+
+          <!-- Reconocimiento ACK y Restablecimiento -->
+          <div class="ack-action-row">
+            <button type="button" id="btnAckAlert" class="btn-ack">
+              <span>Reconocer alerta (ACK)</span>
+              <small id="ackSeqLabel" class="mono">SEQ #0</small>
+            </button>
+          </div>
+        </section>
+
+        <!-- Bloque 3: 9 Escenarios preestablecidos para sustentación universitaria -->
+        <section class="panel-block">
+          <div class="block-header">
+            <h2>Escenarios de Exposición</h2>
+            <span class="block-badge">9 casos</span>
+          </div>
+          <div class="presets-grid" id="presetsGrid">
+            <button type="button" class="preset-btn" data-preset="1">
+              <span class="preset-title">Funcionamiento normal</span>
+              <small>25 °C · 50 % · 3000 ADC</small>
+            </button>
+            <button type="button" class="preset-btn" data-preset="2">
+              <span class="preset-title">Sobrecalentamiento</span>
+              <small>40 °C · 50 % · Compuerta</small>
+            </button>
+            <button type="button" class="preset-btn" data-preset="3">
+              <span class="preset-title">Humedad elevada</span>
+              <small>25 °C · 85 % · Condensación</small>
+            </button>
+            <button type="button" class="preset-btn" data-preset="4">
+              <span class="preset-title">Presencia de gases</span>
+              <small>MQ-2: 4095 ADC · Crítico</small>
+            </button>
+            <button type="button" class="preset-btn preset-fire" data-preset="5">
+              <span class="preset-title">Incendio ilustrativo</span>
+              <small>65 °C · 4095 ADC · Fuego/Humo</small>
+            </button>
+            <button type="button" class="preset-btn" data-preset="6">
+              <span class="preset-title">Movimiento vigilado</span>
+              <small>Vigilancia ON + Ingreso</small>
+            </button>
+            <button type="button" class="preset-btn" data-preset="7">
+              <span class="preset-title">Fallo del sensor</span>
+              <small>Error de lectura DHT22</small>
+            </button>
+            <button type="button" class="preset-btn preset-critical" data-preset="8">
+              <span class="preset-title">Emergencia simultánea</span>
+              <small>55 °C · 85 % · 4095 · Mov.</small>
+            </button>
+            <button type="button" class="preset-btn preset-recover" data-preset="9">
+              <span class="preset-title">Recuperación a normal</span>
+              <small>25 °C · 50 % · Sin alertas</small>
+            </button>
+          </div>
+        </section>
+      </fieldset>
+
+      <!-- Aviso discreto de seguridad académica y diagnóstico de trama -->
+      <footer class="sidebar-footer">
+        <details class="raw-packet-details">
+          <summary>Inspector de tramas MQTT en vivo</summary>
+          <div class="packet-box">
+            <small>Último comando publicado:</small>
+            <code id="lastSentPayload" class="mono">—</code>
+            <small>Último JSON recibido del ESP32:</small>
+            <pre id="lastReceivedJson" class="mono">Esperando datos…</pre>
+          </div>
+        </details>
+        <p class="academic-disclaimer">
+          Broker público <code>broker.emqx.io</code> · Uso académico exclusivo para simulación universitaria (sin credenciales ni datos de infraestructura real). El ESP32 retorna a modo local tras 10 s simulados sin instrucciones remotas.
+        </p>
+      </footer>
+    </aside>
+  </main>
+
+  <!-- Modal / Cajón de Leyenda Visual de Componentes, Sensores y Prioridades -->
+  <div class="modal-backdrop" id="legendModal" hidden role="dialog" aria-modal="true" aria-labelledby="legendModalTitle">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="legendModalTitle">Leyenda Técnica · Arquitectura RackSentinel</h2>
+          <p>Sensores, actuadores, señalización luminosa y jerarquía de prioridades procesada en el ESP32.</p>
+        </div>
+        <button type="button" id="btnCloseLegend" class="btn-close-sm" aria-label="Cerrar leyenda">×</button>
+      </div>
+
+      <div class="legend-columns">
+        <div class="legend-col">
+          <h3>Indicadores LED del Circuito</h3>
+          <ul class="legend-list">
+            <li><span class="led-swatch swatch-green"></span><div><strong>LED Verde:</strong> Operación ambiental y de seguridad en estado <code>NORMAL</code>.</div></li>
+            <li><span class="led-swatch swatch-yellow"></span><div><strong>LED Amarillo:</strong> Alerta ambiental fija (temperatura o humedad anormal) o <em>intermitente</em> ante fallo aislado del DHT22.</div></li>
+            <li><span class="led-swatch swatch-red"></span><div><strong>LED Rojo:</strong> Alerta crítica por concentración elevada de gases o humo en MQ-2.</div></li>
+            <li><span class="led-swatch swatch-blue"></span><div><strong>LED Azul:</strong> Modo de vigilancia PIR habilitado.</div></li>
+            <li><span class="led-swatch swatch-orange"></span><div><strong>LED Naranja:</strong> Movimiento confirmado mientras la vigilancia está activa.</div></li>
+          </ul>
+        </div>
+
+        <div class="legend-col">
+          <h3>Jerarquía de Prioridades y Tonos (ESP32)</h3>
+          <ol class="priority-ordered-list">
+            <li><strong>ALERTA GASES</strong> — Prioridad máxima · Tono continuo <code>1200 Hz</code> · Cierre de compuerta.</li>
+            <li><strong>FALLO DHT22</strong> — Pérdida de lecturas válidas · Tono continuo <code>400 Hz</code>.</li>
+            <li><strong>MOVIMIENTO</strong> — Presencia detectada bajo vigilancia · Tono continuo <code>900 Hz</code>.</li>
+            <li><strong>ALERTA AMBIENTAL</strong> — Calor o humedad fuera de rango · Tono continuo <code>650 Hz</code>.</li>
+            <li><strong>NORMAL</strong> — Variables estabilizadas · Alarma silenciada (<code>0 Hz</code>).</li>
+          </ol>
+          <p class="legend-footnote">La interfaz web nunca recalcula umbrales ni histéresis: representa estrictamente los estados confirmados por el microcontrolador.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./javascript/mqtt.js"></script>
+  <script src="./javascript/simulation.js"></script>
+  <script src="./javascript/interface.js"></script>
+</body>
+</html>

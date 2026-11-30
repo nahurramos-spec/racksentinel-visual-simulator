@@ -1,0 +1,6 @@
+# Archivos locales de referencia / borradores fuera del simulador publicado
+conexion_mqtt*.h
+control*.html
+.DS_Store
+Thumbs.db
+.taste-skill/
