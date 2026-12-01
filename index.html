@@ -71,40 +71,40 @@
             <defs>
               <!-- Gradientes arquitectónicos de iluminación base (escena gráfica 2D) -->
               <linearGradient id="wallBackGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#141e2b"/>
-                <stop offset="55%" stop-color="#101823"/>
+                <stop offset="0%" stop-color="#426679"/>
+                <stop offset="55%" stop-color="#243b48"/>
                 <stop offset="100%" stop-color="#0b1119"/>
               </linearGradient>
               <linearGradient id="wallSideLeftGrad" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stop-color="#0a1018"/>
-                <stop offset="100%" stop-color="#131d2a"/>
+                <stop offset="100%" stop-color="#2e4654"/>
               </linearGradient>
               <linearGradient id="wallSideRightGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stop-color="#131d2a"/>
+                <stop offset="0%" stop-color="#2e4654"/>
                 <stop offset="100%" stop-color="#0a1018"/>
               </linearGradient>
               <linearGradient id="ceilingGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#080c12"/>
-                <stop offset="100%" stop-color="#121b27"/>
+                <stop offset="100%" stop-color="#1a303d"/>
               </linearGradient>
               <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#111a26"/>
-                <stop offset="65%" stop-color="#162231"/>
+                <stop offset="0%" stop-color="#263e49"/>
+                <stop offset="65%" stop-color="#304551"/>
                 <stop offset="100%" stop-color="#0d1520"/>
               </linearGradient>
               <linearGradient id="rackBodyGrad" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stop-color="#192433"/>
-                <stop offset="15%" stop-color="#223044"/>
+                <stop offset="15%" stop-color="#4a6572"/>
                 <stop offset="85%" stop-color="#1b2738"/>
-                <stop offset="100%" stop-color="#121b27"/>
+                <stop offset="100%" stop-color="#1a303d"/>
               </linearGradient>
               <linearGradient id="corridorGrad" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#1d2d40"/>
                 <stop offset="100%" stop-color="#0d1520"/>
               </linearGradient>
               <radialGradient id="ceilingLightCone" cx="50%" cy="0%" r="85%">
-                <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.16"/>
-                <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.04"/>
+                <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.47"/>
+                <stop offset="60%" stop-color="#7ad8f1" stop-opacity="0.10"/>
                 <stop offset="100%" stop-color="#0b1119" stop-opacity="0"/>
               </radialGradient>
               <radialGradient id="heatGlowGrad" cx="50%" cy="55%" r="55%">
@@ -160,6 +160,28 @@
                   <feMergeNode in="SourceGraphic"/>
                 </feMerge>
               </filter>
+              <filter id="beamFalloff" x="-24%" y="-10%" width="148%" height="120%">
+                <feGaussianBlur stdDeviation="11"/>
+              </filter>
+              <radialGradient id="reflectedLight">
+                <stop stop-color="#9ae7ef" stop-opacity=".48"/>
+                <stop offset=".48" stop-color="#5bb9c5" stop-opacity=".19"/>
+                <stop offset="1" stop-color="#5bb9c5" stop-opacity="0"/>
+              </radialGradient>
+              <radialGradient id="contactShadow">
+                <stop stop-color="#01090f" stop-opacity=".94"/>
+                <stop offset="1" stop-color="#01090f" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="brushedSteel" x2=".16" y2="1">
+                <stop stop-color="#7896a3"/><stop offset=".09" stop-color="#435d6d"/>
+                <stop offset=".45" stop-color="#223442"/><stop offset="1" stop-color="#142532"/>
+              </linearGradient>
+              <linearGradient id="rackReflection" x2="0" y2="1">
+                <stop stop-color="#0a1319"/><stop offset="1" stop-color="#0a1319" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="flameGold" x2="0" y2="1">
+                <stop stop-color="#ff7626"/><stop offset=".55" stop-color="#ffbb42"/><stop offset="1" stop-color="#fff1ad"/>
+              </linearGradient>
             </defs>
 
             <!-- ==================== 1. ESTRUCTURA ARQUITECTÓNICA (PAREDES, TECHO, PISO) ==================== -->
@@ -196,6 +218,8 @@
 
               <!-- Pared posterior principal -->
               <rect x="145" y="86" width="990" height="470" fill="url(#wallBackGrad)" stroke="#233347" stroke-width="1.5"/>
+              <ellipse cx="640" cy="290" rx="420" ry="200" fill="url(#reflectedLight)" opacity=".48"/>
+              <path d="M4 32 145 110 H1135 L1276 32" fill="none" stroke="#81d9e4" stroke-width="2" opacity=".55"/>
               <!-- Modulación arquitectónica de paneles ignífugos en pared posterior -->
               <g stroke="#192636" stroke-width="1">
                 <line x1="330" y1="86" x2="330" y2="556"/>
@@ -216,6 +240,11 @@
 
               <!-- Piso falso técnico elevado (perspectiva + corte frontal del plenum inferior) -->
               <polygon points="145,556 1135,556 1280,680 0,680" fill="url(#floorGrad)" stroke="#243549" stroke-width="1.4"/>
+              <g fill="url(#reflectedLight)">
+                <ellipse cx="401" cy="604" rx="158" ry="46"/>
+                <ellipse cx="850" cy="604" rx="164" ry="44"/>
+              </g>
+              <path d="M512 578H728L740 665H492Z" fill="url(#rackReflection)" opacity=".65"/>
               <!-- Retícula de baldosas de piso elevado 60x60cm -->
               <g stroke="#1e2d40" stroke-width="1" opacity="0.82">
                 <line x1="82" y1="610" x2="1198" y2="610"/>
@@ -256,12 +285,12 @@
               <g id="ceilingFixtureLeft">
                 <polygon points="315,24 495,24 482,36 328,36" fill="#1e293b" stroke="#475569" stroke-width="1"/>
                 <polygon id="lampStripLeft" points="325,27 485,27 476,33 334,33" fill="#e0f2fe"/>
-                <polygon points="328,36 482,36 545,556 260,556" fill="url(#ceilingLightCone)" pointer-events="none"/>
+                <polygon points="328,36 482,36 545,556 260,556" fill="url(#ceilingLightCone)" filter="url(#beamFalloff)" pointer-events="none"/>
               </g>
               <g id="ceilingFixtureRight">
                 <polygon points="755,24 935,24 922,36 768,36" fill="#1e293b" stroke="#475569" stroke-width="1"/>
                 <polygon id="lampStripRight" points="765,27 925,27 916,33 774,33" fill="#e0f2fe"/>
-                <polygon points="768,36 922,36 995,556 700,556" fill="url(#ceilingLightCone)" pointer-events="none"/>
+                <polygon points="768,36 922,36 995,556 700,556" fill="url(#ceilingLightCone)" filter="url(#beamFalloff)" pointer-events="none"/>
               </g>
             </g>
 
@@ -489,8 +518,12 @@
               <!-- Sombra de base -->
               <ellipse cx="620" cy="580" rx="126" ry="15" fill="#04070b" opacity="0.78"/>
 
+              <ellipse cx="642" cy="584" rx="163" ry="25" fill="url(#contactShadow)" pointer-events="none"/>
+              <path d="M506 157 519 145 H745 L734 157Z" fill="url(#brushedSteel)" stroke="#6b8794"/>
+              <path d="M734 157 745 145 V559 L734 576Z" fill="#142633" stroke="#365361"/>
               <!-- Estructura exterior 42U -->
               <rect id="mainRackFrame" x="506" y="156" width="228" height="420" rx="5" fill="url(#rackBodyGrad)" stroke="#3b526f" stroke-width="2.4"/>
+              <path d="M511 566V161H728" fill="none" stroke="#b6e9eb" stroke-opacity=".67" stroke-width="2"/>
               <!-- Cavidad interna de 19 pulgadas -->
               <rect x="520" y="170" width="200" height="392" rx="2" fill="#090e15" stroke="#25364b" stroke-width="1.2"/>
 
@@ -508,7 +541,7 @@
 
               <!-- Servidor 1: Cluster Académico Virtualización (2U) -->
               <g transform="translate(532, 208)">
-                <rect width="176" height="42" rx="2" fill="#182638" stroke="#334a67" stroke-width="1.1"/>
+                <rect width="176" height="42" rx="2" fill="url(#brushedSteel)" stroke="#4b6371" stroke-width="1.1"/>
                 <rect x="6" y="7" width="96" height="28" rx="1" fill="url(#meshPerf)" stroke="#26384f" stroke-width="0.8"/>
                 <!-- Bahías NVMe -->
                 <g fill="#0f1824" stroke="#2d425c" stroke-width="0.8">
@@ -524,7 +557,7 @@
 
               <!-- Servidor 2: Nodo Base de Datos Institucional (2U) -->
               <g transform="translate(532, 256)">
-                <rect width="176" height="42" rx="2" fill="#182638" stroke="#334a67" stroke-width="1.1"/>
+                <rect width="176" height="42" rx="2" fill="url(#brushedSteel)" stroke="#4b6371" stroke-width="1.1"/>
                 <rect x="6" y="7" width="96" height="28" rx="1" fill="url(#meshPerf)" stroke="#26384f" stroke-width="0.8"/>
                 <g fill="#0f1824" stroke="#2d425c" stroke-width="0.8">
                   <rect x="108" y="8" width="11" height="26"/><rect x="122" y="8" width="11" height="26"/>
@@ -562,7 +595,7 @@
 
               <!-- Servidor 3: Servicios Académicos y Directorio (2U) -->
               <g transform="translate(532, 380)">
-                <rect width="176" height="42" rx="2" fill="#182638" stroke="#334a67" stroke-width="1.1"/>
+                <rect width="176" height="42" rx="2" fill="url(#brushedSteel)" stroke="#4b6371" stroke-width="1.1"/>
                 <rect x="6" y="7" width="118" height="28" rx="1" fill="url(#meshPerf)" stroke="#26384f" stroke-width="0.8"/>
                 <circle class="srv-health-led" cx="144" cy="15" r="2.4" fill="#22c55e"/>
                 <circle cx="154" cy="15" r="2.2" fill="#38bdf8" class="net-blink-2"/>
@@ -603,7 +636,7 @@
                 <ellipse cx="622" cy="462" rx="82" ry="38" fill="#ea580c" opacity="0.36" filter="url(#softGlow)"/>
                 <path class="flame-outer" d="M562,476 Q550,432 578,396 Q586,422 598,378 Q616,412 626,364 Q646,408 656,384 Q676,422 668,476 Z" fill="#ea580c" opacity="0.9"/>
                 <path class="flame-mid" d="M576,476 Q570,440 592,414 Q604,432 616,396 Q632,426 642,408 Q658,438 652,476 Z" fill="#f97316" opacity="0.95"/>
-                <path class="flame-core" d="M592,476 Q590,450 606,432 Q618,446 626,422 Q638,446 638,476 Z" fill="#fde047" opacity="0.95"/>
+                <path class="flame-core" d="M592,476 Q590,450 606,432 Q618,446 626,422 Q638,446 638,476 Z" fill="url(#flameGold)" opacity="0.98"/>
               </g>
             </g>
 
@@ -673,19 +706,19 @@
               <!-- 4 Álabe/lamas giratorias sincronizadas (rotan de cerradas a abiertas según estado confirmado) -->
               <g id="damperLouvers">
                 <g class="damper-blade" id="blade1" transform="translate(1065, 150)">
-                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="url(#brushedSteel)" stroke="#80949f" stroke-width="1"/>
                   <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
                 </g>
                 <g class="damper-blade" id="blade2" transform="translate(1065, 175)">
-                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="url(#brushedSteel)" stroke="#80949f" stroke-width="1"/>
                   <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
                 </g>
                 <g class="damper-blade" id="blade3" transform="translate(1065, 200)">
-                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="url(#brushedSteel)" stroke="#80949f" stroke-width="1"/>
                   <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
                 </g>
                 <g class="damper-blade" id="blade4" transform="translate(1065, 225)">
-                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="#2c3e55" stroke="#64748b" stroke-width="1"/>
+                  <rect x="-33" y="-9" width="66" height="18" rx="2" fill="url(#brushedSteel)" stroke="#80949f" stroke-width="1"/>
                   <circle cx="-29" cy="0" r="1.6" fill="#94a3b8"/><circle cx="29" cy="0" r="1.6" fill="#94a3b8"/>
                 </g>
               </g>
@@ -875,22 +908,6 @@
       </div>
 
       <fieldset id="webControlsFieldset" class="controls-fieldset" disabled>
-        <div class="control-group">
-          <select id="presetSelect" class="preset-select" aria-label="Escenario preestablecido">
-            <option value="">Escenario rápido…</option>
-            <option value="1">Normal (25 °C · 50 %)</option>
-            <option value="2">Sobrecalentamiento (40 °C)</option>
-            <option value="3">Humedad elevada (85 %)</option>
-            <option value="10">Ambiente seco (18 %)</option>
-            <option value="4">Presencia de gases (4095)</option>
-            <option value="5">Incendio ilustrativo</option>
-            <option value="6">Movimiento vigilado</option>
-            <option value="7">Fallo DHT22</option>
-            <option value="8">Emergencia simultánea</option>
-            <option value="9">Recuperación</option>
-          </select>
-        </div>
-
         <div class="slider-group">
           <div class="slider-label-row">
             <label for="inputTemp">Temperatura</label>
@@ -935,7 +952,7 @@
           </label>
 
           <label class="switch-row" for="chkFireVisual">
-            <span>Incendio</span>
+            <span>Incendio ilustrativo</span>
             <input type="checkbox" id="chkFireVisual">
             <span class="switch-ui"></span>
           </label>

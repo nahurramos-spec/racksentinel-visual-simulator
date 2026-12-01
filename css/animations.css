@@ -38,7 +38,7 @@
 }
 
 #accessDoorGroup.door-open #doorLeaf {
-  transform: scaleX(0.26) skewY(-8deg);
+  transform: skewY(-7deg) scaleX(0.20);
 }
 
 /* Desplazamiento y caminata de la figura humana 2D */
@@ -61,13 +61,13 @@
 }
 
 @keyframes stepLegFront {
-  0%, 100% { transform: rotate(-6deg); }
-  50%      { transform: rotate(8deg); }
+  0%, 100% { transform: rotate(-10deg); }
+  50%      { transform: rotate(12deg); }
 }
 
 @keyframes stepLegBack {
-  0%, 100% { transform: rotate(7deg); }
-  50%      { transform: rotate(-7deg); }
+  0%, 100% { transform: rotate(11deg); }
+  50%      { transform: rotate(-11deg); }
 }
 
 @keyframes subtleScanArm {
@@ -202,4 +202,25 @@ body.reduced-motion *::after {
 /* Excepción funcional: conservar parpadeo lento de diagnóstico en LED amarillo ante fallo DHT22 */
 body.reduced-motion .led-blink-yellow {
   animation: yellowFaultBlink 1.4s steps(1, end) infinite !important;
+}
+
+#lampStripLeft, #lampStripRight {
+  filter: drop-shadow(0 0 5px #99dceb);
+  transition: fill .5s ease, filter .5s ease;
+}
+
+.gas-emergency-active #lampStripLeft, .gas-emergency-active #lampStripRight {
+  filter: drop-shadow(0 0 9px #ff5449);
+}
+
+.srv-health-led, .net-blink-1, .net-blink-2, .net-blink-3 {
+  filter: url(#ledGlow);
+}
+
+#dhtFaultBadge[opacity="1"] rect {
+  animation: faultTrace 1.6s linear infinite;
+}
+
+@keyframes faultTrace {
+  to { stroke-dashoffset: -14; }
 }

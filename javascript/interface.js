@@ -68,7 +68,7 @@
         const chk = $('chkFalloDht');
         if (!chk || chk.disabled) return;
         chk.checked = !chk.checked;
-        handleControlMutation(true);
+        handleControlMutation();
       }
     },
     mq2: {
@@ -106,7 +106,7 @@
         const chk = $('chkMovimiento');
         if (!chk || chk.disabled) return;
         chk.checked = !chk.checked;
-        handleControlMutation(true);
+        handleControlMutation();
       }
     },
     persona: {
@@ -177,7 +177,7 @@
         const chk = $('chkVigilancia');
         if (!chk || chk.disabled) return;
         chk.checked = !chk.checked;
-        handleControlMutation(true);
+        handleControlMutation();
       }
     },
     btn_ack: {
@@ -216,18 +216,8 @@
   };
 
   /* ==================== ESCENARIOS COMPACTOS ==================== */
-  const PRESETS = {
-    1:  { temp: 25, hum: 50, gas: 3000, vig: false, mov: false, fallo: false, fire: false },
-    2:  { temp: 40, hum: 50, gas: 3000, mov: false, fallo: false, fire: false },
-    3:  { temp: 25, hum: 85, gas: 3000, mov: false, fallo: false, fire: false },
-    4:  { temp: 25, hum: 50, gas: 4095, mov: false, fallo: false, fire: false },
-    5:  { temp: 65, hum: 50, gas: 4095, mov: false, fallo: false, fire: true },
-    6:  { temp: 25, hum: 50, gas: 3000, vig: true,  mov: true,  fallo: false, fire: false },
-    7:  { gas: 3000, mov: false, fallo: true, fire: false },
-    8:  { temp: 55, hum: 85, gas: 4095, vig: true,  mov: true,  fallo: false, fire: false },
-    9:  { temp: 25, hum: 50, gas: 3000, mov: false, fallo: false, fire: false },
-    10: { temp: 25, hum: 18, gas: 3000, mov: false, fallo: false, fire: false }
-  };
+  const NORMAL_INPUTS = { temp: 25, hum: 50, gas: 3000, vig: false, mov: false, fallo: false, fire: false };
+  const FIRE_INPUTS = { temp: 65, hum: 50, gas: 4095, mov: false, fallo: false, fire: true };
 
   function readDomInputs() {
     return {
@@ -255,16 +245,18 @@
     const t = parseFloat($('inputTemp').value);
     const h = parseFloat($('inputHum').value);
     const g = parseInt($('inputGas').value, 10);
+    for (const id of ['inputTemp', 'inputHum', 'inputGas']) {
+      const slider = $(id);
+      const fraction = (slider.valueAsNumber - Number(slider.min)) / (Number(slider.max) - Number(slider.min));
+      slider.style.setProperty('--progress', (fraction * 100) + '%');
+    }
     $('outTemp').textContent = `${t.toFixed(1)} °C`;
     $('outHum').textContent = `${h.toFixed(0)} %`;
     $('outGas').textContent = `${g} ADC`;
   }
 
-  function handleControlMutation(resetSelect) {
+  function handleControlMutation() {
     refreshSliderOutputs();
-    if (resetSelect) {
-      $('presetSelect').value = '';
-    }
 
     const domVals = readDomInputs();
     const fireChecked = $('chkFireVisual').checked;
@@ -281,9 +273,7 @@
     mqttApi.updateInputs(domVals, true);
   }
 
-  function applyPresetScenario(presetNumber) {
-    const cfg = PRESETS[presetNumber];
-    if (!cfg) return;
+  function applyScenario(cfg) {
     writeDomInputs(cfg);
 
     const domVals = readDomInputs();
@@ -346,7 +336,6 @@
 
     if (!snapshot.webControlActive) {
       $('chkFireVisual').checked = false;
-      $('presetSelect').value = '';
       simApi.setFireVisualScenario(false);
       simApi.setLocalPersonEntering(false);
     } else {
@@ -439,35 +428,27 @@
 
     $('btnReturnLocal').addEventListener('click', function () {
       $('chkFireVisual').checked = false;
-      $('presetSelect').value = '';
       simApi.setFireVisualScenario(false);
       simApi.setLocalPersonEntering(false);
       mqttApi.returnToLocalMode();
     });
 
-    $('presetSelect').addEventListener('change', function (ev) {
-      const id = parseInt(ev.target.value, 10);
-      if (id) applyPresetScenario(id);
-    });
-
     ['inputTemp', 'inputHum', 'inputGas'].forEach(function (id) {
       $(id).addEventListener('input', function () {
-        handleControlMutation(true);
+        handleControlMutation();
       });
     });
 
     ['chkVigilancia', 'chkMovimiento', 'chkFalloDht'].forEach(function (id) {
       $(id).addEventListener('change', function () {
-        handleControlMutation(true);
+        handleControlMutation();
       });
     });
 
     $('chkFireVisual').addEventListener('change', function (ev) {
       if (ev.target.checked) {
-        $('presetSelect').value = '5';
-        applyPresetScenario(5);
+        applyScenario(FIRE_INPUTS);
       } else {
-        $('presetSelect').value = '';
         simApi.setFireVisualScenario(false);
       }
     });
@@ -475,8 +456,7 @@
     $('btnAckAlert').addEventListener('click', triggerAck);
 
     $('btnResetNormal').addEventListener('click', function () {
-      $('presetSelect').value = '1';
-      applyPresetScenario(1);
+      applyScenario(NORMAL_INPUTS);
     });
 
     $('btnFullscreen').addEventListener('click', toggleFullscreenMode);

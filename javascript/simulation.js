@@ -456,17 +456,17 @@
       ctx.lineCap = 'round';
       for (let i = 0; i < waveColumns.length; i++) {
         const baseX = waveColumns[i];
-        const phase = timeSec * 3.4 + i * 0.85;
+        const phase = timeSec * 2.2 + i * 0.85;
         const grad = ctx.createLinearGradient(baseX, 550, baseX, 105);
         grad.addColorStop(0, `rgba(251, 146, 60, ${(0.12 * alpha).toFixed(3)})`);
-        grad.addColorStop(0.45, `rgba(249, 115, 22, ${(0.52 * alpha).toFixed(3)})`);
+        grad.addColorStop(0.45, `rgba(249, 115, 22, ${(0.65 * alpha).toFixed(3)})`);
         grad.addColorStop(0.8, `rgba(253, 186, 116, ${(0.28 * alpha).toFixed(3)})`);
         grad.addColorStop(1, 'rgba(253, 224, 71, 0)');
         ctx.strokeStyle = grad;
 
         ctx.beginPath();
-        for (let y = 545; y >= 110; y -= 12) {
-          const x = baseX + Math.sin(y * 0.034 + phase) * 9.5;
+        for (let y = 545; y >= 110; y -= 6) {
+          const x = baseX + Math.sin(y * 0.026 + phase) * (5 + (545 - y) * 0.018);
           if (y === 545) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
@@ -499,7 +499,7 @@
           drop.x = 155 + Math.random() * 970;
         }
         ctx.beginPath();
-        ctx.ellipse(drop.x, drop.y, drop.r * 0.78, drop.r * 1.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(drop.x, drop.y, drop.r * 0.78, drop.r * 2.1, 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -516,7 +516,7 @@
         if (mote.y < 92) mote.y = 560;
         if (mote.y > 560) mote.y = 92;
         ctx.beginPath();
-        ctx.arc(mote.x, mote.y, mote.r, 0, Math.PI * 2);
+        ctx.arc(mote.x, mote.y, mote.r * 1.3, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -526,7 +526,7 @@
     if (smokeIntensity > 0.01) {
       for (const puff of sim.particles.smoke) {
         puff.life += dt * 0.22;
-        puff.x += puff.vx * dt + Math.sin(timeSec * 1.2 + puff.r) * 0.28;
+        puff.x += puff.vx * dt + Math.sin(timeSec * 1.2 + puff.r) * dt * 17;
         puff.y += puff.vy * dt;
 
         if (puff.y < 58 || puff.life > 1) {
@@ -537,7 +537,7 @@
 
         const radius = puff.r * (0.78 + puff.life * 0.9);
         const fade = Math.sin(Math.min(1, puff.life) * Math.PI);
-        const opacity = 0.38 * smokeIntensity * fade;
+        const opacity = 0.50 * smokeIntensity * fade;
         const smokeGrad = ctx.createRadialGradient(puff.x, puff.y, 2, puff.x, puff.y, radius);
         smokeGrad.addColorStop(0, `rgba(148, 163, 184, ${opacity.toFixed(3)})`);
         smokeGrad.addColorStop(0.55, `rgba(71, 85, 105, ${(opacity * 0.75).toFixed(3)})`);
@@ -597,7 +597,7 @@
         const t = p.progress;
         const x = 620 + t * 475;
         const y = 365 - Math.sin(t * Math.PI * 0.58) * 175 + p.lane * 20;
-        const prevT = Math.max(0, t - 0.045);
+        const prevT = Math.max(0, t - 0.068);
         const px = 620 + prevT * 475;
         const py = 365 - Math.sin(prevT * Math.PI * 0.58) * 175 + p.lane * 20;
 
